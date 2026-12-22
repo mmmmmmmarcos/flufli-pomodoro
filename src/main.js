@@ -170,7 +170,7 @@ function openRoom() {
       pushNotes();
       tellNote();
     },
-    onCheer() { if (state.friend) { notify([`${state.friend.name} te manda ánimos`]); send(pet, 'react'); } },
+    onCheer() { if (state.friend) { notify([`${state.friend.name} te manda ánimos`]); send(pet, 'react', 'hop'); } },
   });
 }
 function setRoom(code) {
@@ -291,7 +291,7 @@ function clickPet() {
   if (!session) return;
   const r = session.click();
   if (r === 'end') return finish();
-  if (r === 'pet') return send(pet, 'react');
+  if (r === 'pet') return send(pet, 'react', 'touch');
   send(pet, 'hush');
   last = Date.now();
   pushSession();

@@ -23,7 +23,7 @@ function defaults() {
     bellStudy: 'campanita', bellRest: 'marimba', volume: 0.6, customSound: null,
     goal: 60, restDays: 2, goalDays: {}, bestStreak: 0, completed: 0, togetherMs: 0, bond: 0, ballBest: 0, unlocked: {},
     subjects: [], subjectId: null, bySubject: {}, exams: [], examTold: null, icsUrl: null,
-    room: null, deviceId: null, friend: null, showFriend: true, sharePhoto: false, faceSmall: null,
+    room: null, deviceId: null, friend: null, showFriend: true, lively: true, sharePhoto: false, faceSmall: null,
     joint: { min: 600, at: 0 }, jointPaid: null,
   };
 }
@@ -115,6 +115,7 @@ function applySettings(s, patch) {
     face: (v) => (v === null || (typeof v === 'string' && v.startsWith('data:image/') && v.length < 2e6)) && ((s.face = v), (s.worn.look = v ? 'foto' : s.worn.look === 'foto' ? BASE.look : s.worn.look)),
     faceSmall: (v) => (v === null || (typeof v === 'string' && v.startsWith('data:image/') && v.length < 6e4)) && (s.faceSmall = v),
     sharePhoto: (v) => typeof v === 'boolean' && (s.sharePhoto = v),
+    lively: (v) => typeof v === 'boolean' && (s.lively = v),
     showFriend: (v) => typeof v === 'boolean' && (s.showFriend = v),
     goal: (v) => Number.isFinite(v) && (s.goal = int(v, 5, 960)),
     restDays: (v) => Number.isFinite(v) && (s.restDays = int(v, 0, 6)),

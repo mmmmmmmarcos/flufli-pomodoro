@@ -26,6 +26,7 @@ Esos minutos acelerados sí suman monedas y horas. Para no mezclarlos con los tu
 - `src/notes.js` y `src/ui/editor.js`: notas para la otra persona.
 - `src/together.js`: estudiar juntos.
 - `src/ui/mascot.js`: dibujo de Flufli y de los complementos.
+- `src/ui/acts.js`: gestos mientras estudias.
 - `src/ui/sounds.js`: timbres.
 
 Los datos se guardan en `%APPDATA%\flufli-pomodoro\flufli.json`.

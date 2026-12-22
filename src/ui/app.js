@@ -232,6 +232,7 @@ const views = {
       <div class="set"><span>Nombre</span><input type="text" id="petName" maxlength="18" value="${esc(state.name)}" aria-label="Nombre de la mascota"></div>
       <div class="set"><span>Foto en la cara</span><div class="row"><button class="plain" data-pick="photo">${state.face ? 'Cambiar foto' : 'Elegir foto'}</button>${state.face ? '<button class="plain" data-face="none">Quitar foto</button>' : ''}</div><p class="hint">Hay más caras en la tienda, algunas gratis.</p></div>
       <div class="set"><span>Tamaño</span><div class="row">${seg('petSize', [[0.8, 'Pequeña'], [1, 'Normal'], [1.3, 'Grande']])}</div></div>
+      <div class="set"><span>Mientras estudias</span><div class="row">${toggle('lively', state.lively, 'Que haga algún gesto de vez en cuando')}</div><p class="hint">Lee, mira alrededor o se estira cada pocos minutos, sin ruido. Si lo quitas, solo se mueve cuando le tocas.</p></div>
       <div class="set"><span>Posición</span><div class="row"><button class="plain" data-reset>Volver a la esquina</button></div><p class="hint">Se queda donde la sueltes. Por defecto, abajo a la izquierda.</p></div>
       <h2>Timbre</h2>
       <div class="set"><span>Al acabar el estudio</span>${bell('bellStudy')}</div>

@@ -57,7 +57,7 @@ const Play = (() => {
 
   /* Caricias: pasar el ratón por encima, sin pulsar. */
   document.addEventListener('mousemove', (e) => {
-    if (!resting() || game || e.buttons || !e.target.closest('#pet .body')) { lastPos = null; return; }
+    if (!resting() || game || e.buttons || !e.target.closest('#pet .body, #pet .zone')) { lastPos = null; return; }
     if (lastPos) rub += Math.min(40, Math.hypot(e.clientX - lastPos.x, e.clientY - lastPos.y));
     lastPos = { x: e.clientX, y: e.clientY };
     if (rub < 200) return;
@@ -112,5 +112,5 @@ const Play = (() => {
     await flufli.interact('ball', n);
     if (n) notice([n > best ? `¡Nuevo récord! ${n} ${n === 1 ? 'toque' : 'toques'}` : `${n} ${n === 1 ? 'toque' : 'toques'}. Récord: ${best}`]);
   }
-  return { render, label, happy: () => !!game || Date.now() < joyUntil, playing: () => !!game, setup: (d) => { info = d; mail = d.notes; }, notes: (m) => { mail = m; if (resting()) window.render(); } };
+  return { render, label, hearts, happy: () => !!game || Date.now() < joyUntil, playing: () => !!game, setup: (d) => { info = d; mail = d.notes; }, notes: (m) => { mail = m; if (resting()) window.render(); } };
 })();

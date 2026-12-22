@@ -131,8 +131,10 @@ const EARS = {
 };
 const BODY = fluff(100, 126, 62, 57, 28, 8), SHADOW = fluff(100, 129, 66, 60, 30, 9), FACE = fluff(100, 125, 45, 37, 24, 3.5), PAW = [fluff(41, 154, 11, 15, 10, 4), fluff(159, 154, 11, 15, 10, 4)];
 
+const BOOK = `<g class="book"><path d="M58 160q22-7 42 4 20-11 42-4v31q-22-7-42 4-20-11-42-4Z" fill="#e5506a"/><path d="M63 157q20-6 37 5 17-11 37-5v29q-20-6-37 5-17-11-37-5Z" fill="#fffaf0"/><path d="M100 162v29M70 166q12-2 22 3M70 174q12-2 22 3M108 169q10-5 22-3M108 177q10-5 22-3" stroke="#d8c9b4" stroke-width="2.5" fill="none" stroke-linecap="round"/><path class="page" d="M100 162q17-11 37-5v29q-20-6-37 5Z" fill="#fff" stroke="#eadfce"/></g>`;
+
 /** mood: 'ok' | 'sleep' | 'happy'. La foto solo se usa si la cara elegida es 'foto'. */
-function drawFlufli({ face, worn = {}, mood = 'ok', uid = 'f' } = {}) {
+function drawFlufli({ face, worn = {}, mood = 'ok', uid = 'f', book = false } = {}) {
   const [fur, shade, light, opt = {}] = FURS[worn.fur] || FURS.lila;
   const look = LOOKS[worn.look] || LOOKS.clasica, blush = look.blush ?? 7.5;
   const eyes = {
@@ -156,9 +158,9 @@ function drawFlufli({ face, worn = {}, mood = 'ok', uid = 'f' } = {}) {
       ${tufts([[93, 72], [70, 84, 0.8], [118, 84, 0.8]], shade)}${DOTS[worn.fur] ? DOTS[worn.fur]() : ''}
       ${inner}
       ${WEAR[worn.neck] || ''}
-      ${PAW.map((d) => `<path d="${d}" fill="${fur}" stroke="${shade}" stroke-width="2"/>`).join('')}
+      ${book ? BOOK : ''}${PAW.map((d, i) => `<path class="paw p${i}" d="${d}" fill="${fur}" stroke="${shade}" stroke-width="2"/>`).join('')}
       ${WEAR[worn.eyes] || ''}${WEAR[worn.head] || ''}
-    </g></svg>`;
+    </g>${book ? '<ellipse class="zone hit" cx="100" cy="132" rx="66" ry="62" fill="transparent"/>' : ''}</svg>`;
 }
 
 /** Miniatura de un artículo para la tienda. */

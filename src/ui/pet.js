@@ -1,9 +1,9 @@
 let state, session, link = {}, drawn, drawnFriend, hopTimer, noticeTimer;
 
 function draw() {
-  const mood = !session ? 'ok' : session.waiting || Play.happy() ? 'happy' : session.phase === 'rest' || session.paused ? 'sleep' : 'ok';
+  const mood = !session ? 'ok' : session.waiting || Play.happy() ? 'happy' : session.phase === 'rest' || session.paused ? 'sleep' : Acts.mood() || 'ok';
   const key = JSON.stringify([state.face, state.worn, mood]);
-  if (key !== drawn) { drawn = key; $('pet').innerHTML = drawFlufli({ face: state.face, worn: state.worn, mood }); }
+  if (key !== drawn) { drawn = key; $('pet').innerHTML = drawFlufli({ face: state.face, worn: state.worn, mood, book: true }); }
   document.documentElement.classList.toggle('dark', state.dark);
   $('stage').style.transform = `scale(${state.petSize})`;
 }
@@ -15,7 +15,7 @@ function render() {
   $('clock').className = words ? 'words' : '';
   $('clock').innerHTML = words || [...`${m}:${c}`].map((d) => `<i${d === ':' ? ' class="c"' : ''}>${d}</i>`).join('');
   $('label').textContent = s.paused ? 'En pausa, haz clic para seguir' : {
-    study: `${s.subject || 'Estudio'}, ${s.done + 1} de ${s.blocks}`, rest: Play.label(),
+    study: Acts.line() || `${s.subject || 'Estudio'}, ${s.done + 1} de ${s.blocks}`, rest: Play.label(),
     studyDone: 'Haz clic en mí para empezar', restDone: `Haz clic en mí para el bloque ${s.done + 1}`,
     finished: `Has ganado ${s.earned} monedas`,
   }[s.phase];
@@ -65,10 +65,12 @@ pet.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ')
 $('swap').addEventListener('click', () => flufli.petMenu(true));
 document.addEventListener('contextmenu', (e) => { e.preventDefault(); flufli.petMenu(false); });
 
-let over = null;
+let over = null, onPet = false;
+document.addEventListener('mouseleave', () => { onPet = false; });
 function syncHover() { over = null; }
 document.addEventListener('mousemove', (e) => {
   const now = down || Play.playing() || !!e.target.closest('.hit, .body');
+  if (!down && !e.buttons && e.target.closest('#pet .body, #pet .zone')) { if (!onPet) { onPet = true; Acts.hover(); } } else onPet = false;
   if (now !== over) { over = now; flufli.petHover(now); }
 });
 
@@ -76,7 +78,7 @@ flufli.onState((s) => { state = s; render(); });
 flufli.onSession((s) => { session = s; if (state) render(); });
 flufli.onRing((which) => Sound.ring(state[which], state.volume));
 flufli.onHush(() => { Sound.stop(); hop(); });
-flufli.onReact(hop);
+flufli.onReact((how) => (how === 'touch' && Acts.studying() ? Acts.touch() : hop()));
 flufli.onNotice(notice);
 flufli.onNotes(Play.notes);
 flufli.onFriend((f) => { link = f; friend(); });

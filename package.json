@@ -13,6 +13,7 @@
     "test:app": "node test/e2e.js",
     "release": "electron-builder --win nsis --x64 --publish always",
     "test:juntos": "node test/juntos.js",
+    "test:estudio": "node test/estudio.js",
     "test:descanso": "node test/descanso.js",
     "test:red": "node test/red.js"
   },
