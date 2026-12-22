@@ -5,11 +5,12 @@ const core = require('./core');
 const openStore = require('./store');
 const startUpdates = require('./updates');
 const progress = require('./progress');
+const bond = require('./bond');
 const together = require('./together');
 
 if (process.env.FLUFLI_DATA) app.setPath('userData', process.env.FLUFLI_DATA);
 const SPEED = app.isPackaged ? 1 : Number(process.env.FLUFLI_SPEED) || 1; // solo para probar rápido
-const BASE = { w: 250, h: 316, friend: 140 };
+const BASE = { w: 250, h: 356, friend: 140 };
 const BROKERS = !app.isPackaged && process.env.FLUFLI_BROKERS ? process.env.FLUFLI_BROKERS.split(',') : undefined;
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const ui = (f) => path.join(__dirname, 'ui', f);
@@ -279,6 +280,7 @@ function wire() {
     if (main) winReady = true;
     return {
     friend: JSON.parse(shownFriend || '{"linked":false}'), notices: main ? pending.splice(0) : [],
+    snacks: bond.SNACKS, ideas: bond.IDEAS,
     goals: progress.GOALS, jointGoals: progress.JOINT_GOALS,
     state: publicState(), session: session ? session.view() : null,
     items: core.ITEMS, sets: core.SETS, bells: core.BELLS,
@@ -319,6 +321,11 @@ function wire() {
   on('pause', togglePause);
   on('stop', finish);
   on('petClick', clickPet);
+  ipcMain.handle('interact', (_e, kind, arg) => {
+    const r = bond.interact(state, session, kind, arg);
+    if (r.ok) { lastCoins = state.coins; changed(); pushSession(); notify(r.news); }
+    return r;
+  });
   on('petMenu', petMenu);
   on('petHover', (over) => {
     // Los huecos transparentes dejan pasar el clic a lo que haya detrás.

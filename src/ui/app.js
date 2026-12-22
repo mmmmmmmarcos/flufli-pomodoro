@@ -143,7 +143,10 @@ const views = {
   },
   logros() {
     const list = state.prog.achievements, got = list.filter((a) => a.date).length;
-    return `<h2>${got} de ${list.length} conseguidos</h2><p class="hint">Algunos dan monedas y otros, cosas que no se venden en la tienda.</p>` + list.map((a) => {
+    const b = state.prog.bond;
+    return `<div class="bond"><svg viewBox="-24 -20 48 40" aria-hidden="true">${heart('#f0567a')}</svg><div><strong>Amistad con ${esc(state.name)}: nivel ${b.level}</strong>
+        <div class="track"><b style="width:${b.max ? 100 : (b.points / b.next) * 100}%"></b></div><small>${b.max ? 'Has llegado al máximo.' : `${b.points} de ${b.next} para el nivel ${b.level + 1}.`} En los descansos puedes acariciarle, darle de comer y jugar con la pelota.${b.ballBest ? ` Récord: ${plural(b.ballBest, 'toque', 'toques')}.` : ''}</small></div></div>
+      <h2>${got} de ${list.length} conseguidos</h2><p class="hint">Algunos dan monedas y otros, cosas que no se venden en la tienda.</p>` + list.map((a) => {
       const it = a.item && itemById(a.item), pct = (a.now / a.goal) * 100, big = a.unit === 'min';
       const n = (x) => (big ? hours(x * 60000) : x);
       return `<div class="ach${a.date ? ' got' : ''}"><div class="prize">${it ? drawItem(it, null) : `<span class="coin big">${a.coins}</span>`}</div>

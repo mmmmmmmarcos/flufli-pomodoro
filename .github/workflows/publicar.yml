@@ -19,6 +19,7 @@ jobs:
       - run: node node_modules/electron/install.js
       - run: npm run test:app
       - run: npm run test:juntos
+      - run: npm run test:descanso
       - run: npm run test:red
       - run: npm run dist
       - name: El instalador instala

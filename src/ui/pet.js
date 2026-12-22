@@ -1,8 +1,7 @@
-const $ = (id) => document.getElementById(id);
 let state, session, link = {}, drawn, drawnFriend, hopTimer, noticeTimer;
 
 function draw() {
-  const mood = !session ? 'ok' : session.waiting ? 'happy' : session.phase === 'rest' || session.paused ? 'sleep' : 'ok';
+  const mood = !session ? 'ok' : session.waiting || Play.happy() ? 'happy' : session.phase === 'rest' || session.paused ? 'sleep' : 'ok';
   const key = JSON.stringify([state.face, state.worn, mood]);
   if (key !== drawn) { drawn = key; $('pet').innerHTML = drawFlufli({ face: state.face, worn: state.worn, mood }); }
   document.documentElement.classList.toggle('dark', state.dark);
@@ -16,13 +15,14 @@ function render() {
   $('clock').className = words ? 'words' : '';
   $('clock').innerHTML = words || [...`${m}:${c}`].map((d) => `<i${d === ':' ? ' class="c"' : ''}>${d}</i>`).join('');
   $('label').textContent = s.paused ? 'En pausa, haz clic para seguir' : {
-    study: `Estudio ${s.done + 1} de ${s.blocks}`, rest: 'Descanso',
+    study: `Estudio ${s.done + 1} de ${s.blocks}`, rest: Play.label(),
     studyDone: 'Haz clic en mí para empezar', restDone: `Haz clic en mí para el bloque ${s.done + 1}`,
     finished: `Has ganado ${s.earned} monedas`,
   }[s.phase];
   $('swap').hidden = !(s.waiting && s.canSwitch);
   $('pet').setAttribute('aria-label', `${state.name}. ${$('label').textContent}`);
   document.body.classList.toggle('ringing', s.waiting);
+  Play.render();
 }
 function friend() {
   const f = link.friend, show = !!(session && state && state.showFriend && f && f.online);
@@ -52,7 +52,7 @@ const hop = () => {
 const pet = $('pet');
 let down = false;
 pet.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || Play.playing()) return;
   down = true;
   pet.setPointerCapture(e.pointerId);
   flufli.petDown();
@@ -66,8 +66,9 @@ $('swap').addEventListener('click', () => flufli.petMenu(true));
 document.addEventListener('contextmenu', (e) => { e.preventDefault(); flufli.petMenu(false); });
 
 let over = null;
+function syncHover() { over = null; }
 document.addEventListener('mousemove', (e) => {
-  const now = down || !!e.target.closest('.hit, .body');
+  const now = down || Play.playing() || !!e.target.closest('.hit, .body');
   if (now !== over) { over = now; flufli.petHover(now); }
 });
 
@@ -78,4 +79,4 @@ flufli.onHush(() => { Sound.stop(); hop(); });
 flufli.onReact(hop);
 flufli.onNotice(notice);
 flufli.onFriend((f) => { link = f; friend(); });
-flufli.init().then((d) => { state = d.state; session = d.session; link = d.friend; render(); friend(); flufli.petHover(false); });
+flufli.init().then((d) => { state = d.state; session = d.session; link = d.friend; Play.setup(d); render(); friend(); flufli.petHover(false); });

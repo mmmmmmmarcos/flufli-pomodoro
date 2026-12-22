@@ -199,3 +199,8 @@ dialog .row { justify-content: flex-end; }
 .check { display: flex; align-items: center; gap: 9px; }
 .check input { width: 19px; height: 19px; accent-color: var(--pom); }
 .warn { color: var(--ink); font-weight: 600; margin-bottom: 8px; }
+
+.bond { display: grid; grid-template-columns: 58px 1fr; gap: 14px; align-items: center; background: var(--tint); border-radius: 18px; padding: 14px 18px; margin-bottom: 24px; }
+.bond strong { font: 700 18px/1.25 Grandstander; }
+.bond small { font-size: 14px; color: var(--soft); }
+.bond .track { background: var(--paper); margin: 6px 0; }

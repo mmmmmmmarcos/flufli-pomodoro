@@ -1,5 +1,6 @@
 // Meta diaria, racha y logros. Lógica pura.
 const { ITEMS, SETS } = require('./catalog');
+const bond = require('./bond');
 const MIN = 60000, GOAL_COINS = 10, JOINT_COINS = 50;
 const GOALS = [15, 30, 45, 60, 90, 120, 180, 240, 300];
 const JOINT_GOALS = [120, 300, 600, 900, 1200, 1800, 2400];
@@ -52,6 +53,9 @@ const ACHIEVEMENTS = [
   { id: 'programa25', name: 'Medalla al esfuerzo', text: 'Completa 25 programas enteros', goal: 25, unit: 'programas', now: (s) => s.completed, item: 'medalla' },
   { id: 'conjunto', name: 'Qué estilazo', text: 'Consigue un conjunto entero', goal: 1, unit: 'conjuntos', now: (s) => SETS.filter((x) => x.items.every((i) => owned(s, i))).length, coins: 50 },
   { id: 'armario', name: 'Armario lleno', text: 'Ten 15 artículos de la tienda', goal: 15, unit: 'artículos', now: (s) => s.owned.filter((id) => ITEMS.some((i) => i.id === id && i.price > 0)).length, coins: 80 },
+  { id: 'amistad5', name: 'Amigos de verdad', text: 'Llega al nivel 5 de amistad', goal: 5, unit: 'niveles', now: (s) => bond.levelOf(s.bond), item: 'globos' },
+  { id: 'amistad10', name: 'Inseparables', text: 'Llega al nivel 10 de amistad', goal: 10, unit: 'niveles', now: (s) => bond.levelOf(s.bond), item: 'mariposas' },
+  { id: 'pelota', name: 'Malabarista', text: 'Da 20 toques seguidos a la pelota', goal: 20, unit: 'toques', now: (s) => s.ballBest, coins: 40 },
   { id: 'juntos1', name: 'Mejor en compañía', text: 'Estudia 1 hora a la vez con tu compañía', goal: H, unit: 'min', now: (s) => Math.floor(s.togetherMs / MIN), item: 'collar-corazon' },
   { id: 'juntos10', name: 'Picnic para dos', text: 'Estudia 10 horas a la vez con tu compañía', goal: 10 * H, unit: 'min', now: (s) => Math.floor(s.togetherMs / MIN), item: 'picnic' },
 ];
@@ -83,7 +87,7 @@ function check(s, now = new Date()) {
 /** Lo que necesita la ventana para pintar el progreso. */
 const summary = (s, now = new Date()) => ({
   today: mins(s, now), met: !!s.goalDays[dayKey(now)], streak: streak(s, now), restLeft: restLeft(s, now),
-  week: weekMinutes(s, now), weekKey: weekKey(now),
+  week: weekMinutes(s, now), weekKey: weekKey(now), bond: bond.summary(s),
   achievements: ACHIEVEMENTS.map((a) => ({ id: a.id, name: a.name, text: a.text, unit: a.unit, goal: a.goal, coins: a.coins, item: a.item, now: Math.min(a.goal, a.now(s)), date: s.unlocked[a.id] || null })),
 });
 module.exports = { GOALS, JOINT_GOALS, ACHIEVEMENTS, streak, restLeft, weekMinutes, weekKey, check, summary, dayKey };

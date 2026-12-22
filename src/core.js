@@ -22,7 +22,7 @@ function defaults() {
     owned: [], worn: emptyWorn(),
     custom: [], programId: 'clasico',
     bellStudy: 'campanita', bellRest: 'marimba', volume: 0.6, customSound: null,
-    goal: 60, restDays: 2, goalDays: {}, bestStreak: 0, completed: 0, togetherMs: 0, unlocked: {},
+    goal: 60, restDays: 2, goalDays: {}, bestStreak: 0, completed: 0, togetherMs: 0, bond: 0, ballBest: 0, unlocked: {},
     room: null, deviceId: null, friend: null, showFriend: true, sharePhoto: false, faceSmall: null,
     joint: { min: 600, at: 0 }, jointPaid: null,
   };
@@ -149,6 +149,7 @@ class Session {
   }
   start(phase) {
     this.phase = phase;
+    this.play = null; // lo que se ha hecho con la mascota en este descanso
     this.left = (phase === 'study' ? this.program.study : this.program.rest) * MIN;
   }
   get waiting() { return ['studyDone', 'restDone', 'finished'].includes(this.phase); }
@@ -206,7 +207,7 @@ class Session {
       phase: this.phase, paused: this.paused, waiting: this.waiting, canSwitch: this.canSwitch,
       left: Math.ceil(this.left / 1000), done: this.done, blocks: this.program.blocks,
       program: this.program.name, programId: this.program.id,
-      earned: this.earned, bonus: this.bonus || 0, minutes: Math.floor(this.studiedMs / MIN),
+      play: this.play, earned: this.earned, bonus: this.bonus || 0, minutes: Math.floor(this.studiedMs / MIN),
     };
   }
 }

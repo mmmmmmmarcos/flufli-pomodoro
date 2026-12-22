@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('flufli', {
   hide: () => ipcRenderer.send('hide'),
   pause: () => ipcRenderer.send('pause'),
   stop: () => ipcRenderer.send('stop'),
+  interact: (kind, arg) => ipcRenderer.invoke('interact', kind, arg),
   petDown: () => ipcRenderer.send('petDown'),
   petUp: (cancel) => ipcRenderer.send('petUp', cancel),
   petClick: () => ipcRenderer.send('petClick'),

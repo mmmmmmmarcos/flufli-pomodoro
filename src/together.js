@@ -1,9 +1,9 @@
-/* Estudiar juntos. No hay servidor propio ni cuentas: se usan dos servidores MQTT públicos a la vez
-   (si uno falla, sigue el otro). Son abiertos, así que todo va cifrado con una clave que sale del código
+/* Estudiar juntos. No hay servidor propio ni cuentas: se usan varios servidores MQTT públicos a la vez
+   (si uno falla, siguen los demás). Son abiertos, así que todo va cifrado con una clave que sale del código
    de la pareja: los servidores solo ven datos ilegibles en un canal de nombre aleatorio. */
 const crypto = require('crypto');
 const { ITEMS } = require('./catalog');
-const BROKERS = ['mqtts://broker.hivemq.com:8883', 'mqtts://broker.emqx.io:8883'];
+const BROKERS = ['mqtts://broker.hivemq.com:8883', 'mqtts://broker.emqx.io:8883', 'mqtts://test.mosquitto.org:8886'];
 const ABC = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // sin letras que se confundan
 const ALIVE = 150000, BEAT = 60000;
 
@@ -53,7 +53,7 @@ function clean(p) {
 const isOnline = (f, now = Date.now()) => !!f && f.phase !== 'off' && now - f.ts < ALIVE;
 
 /** me(): lo que se comparte. Devuelve cómo publicar, animar y desconectarse. */
-function connect({ code, id, me, onFriend, onCheer, onStatus, brokers = BROKERS }) {
+function connect({ code, id, me, onFriend, onCheer, onStatus, onError = () => {}, brokers = BROKERS }) {
   const { key, room } = keys(code), base = `flufli/v1/${room}`, mine = `${base}/${id}/state`, cheerTo = `${base}/${id}/cheer`;
   const mqtt = require('mqtt');
   let lastFriend = 0, lastCheer = Date.now() - 5000, timer = null, closed = false;
@@ -61,7 +61,7 @@ function connect({ code, id, me, onFriend, onCheer, onStatus, brokers = BROKERS 
     const c = mqtt.connect(url, { reconnectPeriod: 8000, connectTimeout: 15000, queueQoSZero: false, clientId: 'flufli_' + crypto.randomBytes(8).toString('hex') });
     c.on('connect', () => { c.subscribe([`${base}/+/state`, `${base}/+/cheer`], { qos: 1 }); status(); publish(); });
     c.on('close', status);
-    c.on('error', () => {}); // reintenta solo
+    c.on('error', onError); // reintenta solo
     c.on('message', (topic, buf) => {
       if (closed || topic === mine || topic === cheerTo || !topic.startsWith(base)) return;
       const raw = open(key, topic, buf), now = Date.now();

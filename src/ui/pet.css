@@ -1,5 +1,5 @@
 html, body { background: transparent; overflow: hidden; height: 100%; }
-#stage { width: 250px; height: 316px; position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+#stage { width: 250px; height: 356px; position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
 #bubble { position: relative; background: var(--paper); border: 2.5px solid var(--line); border-radius: 22px; padding: 7px 18px 6px; text-align: center; margin-bottom: 9px; max-width: 236px; }
 #bubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 13px; height: 13px; margin-left: -7px; background: var(--paper); border: solid var(--line); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
 #clock { display: block; font: 700 31px/1.05 Grandstander; padding-top: 4px; white-space: nowrap; }
@@ -23,3 +23,24 @@ html, body { background: transparent; overflow: hidden; height: 100%; }
 #fbubble { background: var(--paper); border: 2px solid var(--line); border-radius: 15px; padding: 4px 11px; text-align: center; margin-bottom: 6px; max-width: 136px; }
 #fbubble strong { display: block; font: 700 18px/1.1 Grandstander; padding-top: 3px; }
 #fbubble span { display: block; font-size: 12px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Descanso */
+#play { order: -1; display: flex; gap: 6px; margin-bottom: 7px; align-items: center; }
+#play[hidden] { display: none; }
+#play button { position: relative; background: var(--paper); border: 2px solid var(--line); border-radius: 15px; height: 42px; min-width: 42px; padding: 3px 5px; cursor: pointer; color: var(--ink); font: 700 13px/1 'Nunito Sans'; }
+#play button.t { padding: 0 13px; }
+#play button:hover:not(:disabled) { border-color: var(--pom); transform: translateY(-2px); }
+#play button:disabled { opacity: .5; cursor: default; }
+#play button:focus-visible { outline: 3px solid var(--focus); }
+#play svg { width: 30px; height: 30px; display: block; margin: auto; }
+#play .price { position: absolute; right: -4px; bottom: -6px; background: var(--coin); color: var(--coin-ink); border-radius: 9px; font-size: 11px; padding: 3px 5px; }
+#play .main { background: var(--go); color: var(--go-ink); border-color: var(--go-edge); }
+#notice:not(:empty) ~ #play { display: none; }
+#fx { position: absolute; left: 0; bottom: 0; width: 250px; height: 200px; pointer-events: none; }
+#fx > * { position: absolute; }
+#fx .h { width: 22px; animation: float 1.3s ease-out forwards; }
+#fx .food { width: 46px; left: 102px; top: 88px; animation: eat 2.2s ease-in forwards; }
+@keyframes float { from { transform: translateY(0) scale(.5); opacity: 1; } to { transform: translateY(-62px) scale(1.15); opacity: 0; } }
+@keyframes eat { 0% { transform: translateY(70px) scale(.6); } 22%, 40% { transform: none; } 50%, 60% { transform: scale(.78) rotate(-7deg); } 70%, 80% { transform: scale(.5) rotate(7deg); } 100% { transform: scale(0); } }
+#ball { position: absolute; left: 0; top: 0; width: 50px; height: 50px; margin: -25px 0 0 -25px; padding: 0; border: 0; background: none; cursor: pointer; z-index: 3; touch-action: none; }
+#ball svg { display: block; width: 100%; pointer-events: none; }

@@ -31,7 +31,7 @@ const ITEMS = [
     ['gorro-elfo', 'Gorro de elfo', 160], ['boina', 'Boina', 160], ['corona-flores', 'Corona de flores', 160],
     ['antenas', 'Antenas', 160], ['tiara-mar', 'Tiara de caracola', 160], ['cupcake', 'Gorro magdalena', 160],
     ['birrete', 'Birrete', 300], ['chistera', 'Chistera', 450], ['corona', 'Corona', 1000],
-    ['cinta', 'Cinta de campeón', null, 'racha7'], ['gorro-mago', 'Gorro de mago', null, 'cincuenta'], ['aureola', 'Aureola', null, 'cien'],
+    ['cinta', 'Cinta de campeón', null, 'racha7'], ['gorro-mago', 'Gorro de mago', null, 'cincuenta'], ['aureola', 'Aureola', null, 'cien'], ['mariposas', 'Mariposas', null, 'amistad10'],
   ]),
   ...group('eyes', [['redondas', 'Gafas redondas', 80], ['buceo', 'Gafas de buceo', 150], ['corazones', 'Gafas de corazones', 220]]),
   ...group('neck', [
@@ -39,7 +39,7 @@ const ITEMS = [
     ['babero', 'Babero de galleta', 150], ['cascabel', 'Cascabel', 180],
     ['collar-corazon', 'Collar de corazón', null, 'juntos1'], ['medalla', 'Medalla de oro', null, 'programa25'],
   ]),
-  ...group('back', [['alas', 'Alas de hada', 150], ['cohete', 'Mochila cohete', 150], ['capa', 'Capa', 200]]),
+  ...group('back', [['alas', 'Alas de hada', 150], ['cohete', 'Mochila cohete', 150], ['capa', 'Capa', 200], ['globos', 'Globos de corazón', null, 'amistad5']]),
 ];
 const SETS = [
   { id: 'set-navidad', name: 'Elfo de Navidad', items: ['taller', 'pelo-elfo', 'cara-elfo', 'gorro-elfo', 'cuello-elfo'] },
