@@ -19,6 +19,11 @@ function accept(s, id) {
   s.coins += coins;
   return coins;
 }
-function wear(s, id) { for (const x of parts(id)) if (s.owned.includes(x)) s.worn[item(x).slot] = x; }
+function wear(s, id) { for (const x of parts(id)) {
+    if (!s.owned.includes(x)) continue;
+    if (item(x).slot !== 'mueble') s.worn[item(x).slot] = x;
+    else if (!s.decor.some((d) => d.id === x) && s.decor.length < 12) s.decor.push({ id: x, ...item(x).at });
+  }
+}
 const view = (id) => (valid(id) ? { id, name: (item(id) || set(id)).name, items: parts(id).map((x) => ({ id: x, slot: item(x).slot })), set: !!set(id) } : null);
 module.exports = { valid, price, accept, wear, view };

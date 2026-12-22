@@ -48,6 +48,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.match(await a.w.textContent('.says'), /Pelusa/); assert.match(await b.w.textContent('.says'), /Flufli/);
   // meta compartida
   await b.w.fill('#jointH', '13'); await b.w.keyboard.press('Tab'); await a.w.waitForFunction(() => document.querySelector('#jointH').value === '13', null, { timeout: 8000 });
+  // Ana coloca un mueble y Marcos lo ve al visitarla
+  await b.w.click('[data-tab=tienda]'); await b.w.click('[data-kind=mueble]'); await b.w.click('[data-item=planta]'); await b.w.click('[data-do=buy]'); await wait(300); assert.equal(b.saved().decor.length, 1);
+  const pl = await b.w.locator('[data-piece=planta]').boundingBox(), px = b.saved().decor[0].x; await b.w.mouse.move(pl.x + pl.width / 2, pl.y + pl.height / 2); await b.w.mouse.down(); await b.w.mouse.move(pl.x - 40, pl.y + 140, { steps: 5 }); await b.w.mouse.up(); await wait(300); assert(b.saved().decor[0].x < px - 5);
+  await b.w.click('[data-tab=juntos]'); await wait(2500); await a.w.click('[data-room=visit]'); await a.w.waitForSelector('#visit [data-piece=planta]'); await wait(200); await a.shot('5b-visita'); await a.w.click('#vsOk');
   // Ana estudia y Marcos se une
   let np = b.app.waitForEvent('window'); await b.w.click('[data-do=start]'); const pb = await np; await pb.waitForSelector('svg');
   await a.w.waitForSelector('[data-room=with]', { timeout: 9000 }); await wait(300); await a.shot('6-juntos');

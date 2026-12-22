@@ -43,6 +43,7 @@ function clean(p) {
   for (const slot of ['fur', 'look', 'bg', 'head', 'eyes', 'neck', 'back']) worn[slot] = ITEMS.some((i) => i.id === w[slot] && i.slot === slot) ? w[slot] : null;
   return {
     ts: p.ts, name: String(p.name || 'Flufli').slice(0, 18), worn,
+    decor: (Array.isArray(p.decor) ? p.decor : []).filter((d) => d && ITEMS.some((i) => i.id === d.id && i.slot === 'mueble')).slice(0, 12).map((d) => ({ id: d.id, x: num(d.x, 2, 98), y: num(d.y, 6, 78) })),
     face: typeof p.face === 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(p.face) && p.face.length < 60000 ? p.face : null,
     phase: ['study', 'studyDone', 'rest', 'restDone', 'finished', 'idle', 'off'].includes(p.phase) ? p.phase : 'off',
     paused: !!p.paused, endsAt: num(p.endsAt, 0, 9e15), done: Math.floor(num(p.done, 0, 12)),

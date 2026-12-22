@@ -156,7 +156,7 @@ function pushSession() {
 function myStatus() {
   const p = session ? session.program : null, now = new Date();
   return {
-    name: state.name, worn: state.worn, face: state.sharePhoto && state.worn.look === 'foto' ? state.faceSmall : null,
+    name: state.name, worn: state.worn, decor: state.decor, face: state.sharePhoto && state.worn.look === 'foto' ? state.faceSmall : null,
     phase: session ? session.phase : 'idle', paused: !!session && session.paused,
     endsAt: session && !session.waiting ? Date.now() + session.left : 0, done: session ? session.done : 0,
     program: p && { name: p.name, study: p.study, rest: p.rest, blocks: p.blocks },
@@ -415,7 +415,7 @@ function wire() {
     return {
     friend: JSON.parse(shownFriend || '{"linked":false}'), notices: main ? pending.splice(0) : [],
     notes: notesView(), snacks: bond.SNACKS, ideas: bond.IDEAS,
-    colors: study.COLORS,
+    colors: study.COLORS, maxDecor: core.MAX_DECOR,
     state: publicState(), session: session ? session.view() : null,
     items: core.ITEMS, sets: core.SETS, bells: core.BELLS,
     programs: core.PROGRAMS, version: app.getVersion(), update: updates.get(),
@@ -431,6 +431,7 @@ function wire() {
   ipcMain.handle('buy', (_e, id) => { const ok = core.buy(state, id); if (ok) changed(); return ok; });
   ipcMain.handle('useSet', (_e, id) => { const ok = core.useSet(state, id); if (ok) changed(); return ok; });
   on('wear', (id) => { if (core.wear(state, id)) changed(); });
+  on('moveDecor', (id, x, y) => { if (core.moveDecor(state, id, x, y)) changed(); });
   on('addProgram', (p) => { core.addProgram(state, p || {}); changed(); });
   on('removeProgram', (id) => { core.removeProgram(state, id); changed(); });
   ipcMain.handle('setSound', (_e, name, data) => {

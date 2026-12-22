@@ -191,6 +191,7 @@ function drawFlufli({ face, worn = {}, mood = 'ok', uid = 'f', book = false } = 
 
 /** Miniatura de un artículo para la tienda. */
 function drawItem(item, photo) {
+  if (item.slot === 'mueble') return drawFurniture(item.id, false);
   if (item.slot === 'bg') return drawScene(item.id, true);
   if (item.slot === 'fur') return drawFlufli({ worn: { fur: item.id } }).replace('0 0 200 208', '0 34 200 172');
   if (item.slot === 'look') return item.id === 'foto' && !photo

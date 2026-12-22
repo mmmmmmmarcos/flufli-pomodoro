@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('flufli', {
   set: (patch) => ipcRenderer.send('set', patch),
   buy: (id) => ipcRenderer.invoke('buy', id),
   useSet: (id) => ipcRenderer.invoke('useSet', id),
+  moveDecor: (id, x, y) => ipcRenderer.send('moveDecor', id, x, y),
   wear: (id) => ipcRenderer.send('wear', id),
   addProgram: (p) => ipcRenderer.send('addProgram', p),
   removeProgram: (id) => ipcRenderer.send('removeProgram', id),

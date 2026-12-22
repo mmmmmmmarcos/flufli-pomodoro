@@ -31,6 +31,15 @@ test('códigos de regalo: gratis con el código, 850 para el resto', () => {
   const k = require('../src/codes'), s = c.defaults(), codes = [{ print: k.print('PRUEBA-12345'), set: 'set-barbara' }], set = c.SETS.find((x) => x.id === 'set-barbara');
   assert.equal(c.setPrice(s, set), 850);
   for (const x of ['', 'PRUEBA', 'PRUEBA-12346', null, 'barbara', 'HUELLA']) { assert.equal(k.redeem(s, x, codes), null); assert.equal(k.redeem(s, x), null); }
-  s.owned.push('capucha'); assert.equal(k.redeem(s, ' prueba 12345 ', codes).id, 'set-barbara'); assert.equal(s.owned.length, 5); assert.equal(s.coins, 0); assert.equal(c.setPrice(s, set), 0);
-  assert.equal(k.redeem(s, 'PRUEBA-12345', codes), 'tenido'); assert.equal(s.owned.length, 5);
+  s.owned.push('capucha'); codes[0].extra = ['peluche-barbara']; assert.equal(k.redeem(s, ' prueba 12345 ', codes).id, 'set-barbara'); assert.equal(s.owned.length, 6); assert.equal(s.coins, 0); assert.equal(c.setPrice(s, set), 0);
+  assert.equal(k.redeem(s, 'PRUEBA-12345', codes), 'tenido'); assert.equal(s.owned.length, 6);
+});
+test('muebles: comprar coloca, repetir recoge, y no se salen de la habitación', () => {
+  const s = c.defaults(); s.coins = 9999;
+  assert.ok(c.buy(s, 'gatito')); assert.deepEqual(s.decor, [{ id: 'gatito', x: 22, y: 73 }]); assert.equal(s.worn.mueble, undefined);
+  assert.ok(c.moveDecor(s, 'gatito', 500, -5)); assert.deepEqual(s.decor[0], { id: 'gatito', x: 98, y: 6 }); assert.equal(c.moveDecor(s, 'gatito', NaN, 1), false); assert.equal(c.moveDecor(s, 'mesa', 1, 1), false);
+  c.wear(s, 'gatito'); assert.equal(s.decor.length, 0); assert.equal(c.wear(s, 'mesa'), false);
+  const all = c.ITEMS.filter((i) => i.slot === 'mueble'); for (const i of all) c.buy(s, i.id); assert.equal(s.decor.length, c.MAX_DECOR); assert.ok(s.owned.includes(all.at(-1).id));
+  const f = require('../src/together').clean({ ts: 1, decor: [{ id: 'gatito', x: 'a', y: 999 }, { id: 'corona' }, null, { id: '__proto__' }] }); assert.deepEqual(f.decor, [{ id: 'gatito', x: 2, y: 78 }]);
+  const g = require('../src/gifts'), t = c.defaults(); g.accept(t, 'tipi'); g.wear(t, 'tipi'); g.wear(t, 'tipi'); assert.equal(t.decor.length, 1); assert.equal(t.worn.mueble, undefined);
 });

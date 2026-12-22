@@ -28,6 +28,7 @@ function tidy(raw) {
   s.subjects = s.subjects.filter((x) => text(x, 'id', 'name', 'color') && /^#[0-9a-f]{6}$/i.test(x.color) && /^[\w-]+$/.test(x.id));
   s.exams = s.exams.filter((x) => text(x, 'id', 'title', 'date') && /^[\w-]+$/.test(x.id) && /^\d{4}-\d\d-\d\d$/.test(x.date));
   s.tasks = s.tasks.filter((x) => text(x, 'id', 'text') && /^[\w-]+$/.test(x.id));
+  s.decor = s.decor.filter((d) => plain(d) && Number.isFinite(d.x) && Number.isFinite(d.y) && ITEMS.some((i) => i.id === d.id && i.slot === 'mueble')).slice(0, 12);
   if (typeof s.face !== 'string' || !s.face.startsWith('data:image/')) s.face = null;
   s.friend = null; // vuelve a llegar al conectar
   s.deviceId = null; // cada ordenador tiene el suyo

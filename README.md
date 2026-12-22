@@ -16,6 +16,7 @@ Esos minutos acelerados sí suman monedas y horas. Para no mezclarlos con los tu
     $env:FLUFLI_DATA="$env:TEMP\flufli-pruebas"
 
 - `src/catalog.js`: artículos, precios y conjuntos de la tienda.
+- `src/ui/furniture.js`: muebles.
 - `src/ui/scenes.js`: fondos.
 - `src/core.js`: programas, monedas, fases y anochecer. Aquí se cambian los tiempos.
 - `src/main.js`: ventanas, mascota flotante y menú.

@@ -44,6 +44,12 @@ const ITEMS = [
     ['collar-corazon', 'Collar de corazón', null, 'juntos1'], ['medalla', 'Medalla de oro', null, 'programa25'],
   ]),
   ...group('back', [['alas', 'Alas de hada', 150], ['cohete', 'Mochila cohete', 150], ['murcielago', 'Alas de murciélago', 150], ['capa', 'Capa', 200], ['globos', 'Globos de corazón', null, 'amistad5']]),
+  // Muebles: se pueden colocar varios. at: dónde aparecen al ponerlos (% de la habitación).
+  ...[
+    ['planta', 'Planta', 60, 90, 66], ['cuadro', 'Cuadro', 70, 60, 24], ['reloj', 'Reloj de pared', 90, 30, 40], ['puf', 'Puf', 90, 16, 73], ['guirnalda', 'Guirnalda de luces', 100, 50, 10],
+    ['globo', 'Globo terráqueo', 110, 88, 72], ['lampara', 'Lámpara de pie', 120, 10, 64], ['arbolito', 'Arbolito de Navidad', 140, 88, 64], ['pecera', 'Pecera', 150, 85, 71],
+    ['peluche-barbara', 'Peluche Bárbara', 150, 24, 72], ['tocadiscos', 'Tocadiscos', 160, 16, 70], ['estanteria', 'Estantería', 200, 87, 62], ['mesa', 'Mesa de estudio', 220, 20, 63], ['tipi', 'Tipi', 240, 80, 63], ['gatito', 'Gato dormilón', 300, 22, 73],
+  ].map(([id, name, price, x, y]) => ({ id, slot: 'mueble', name, price, at: { x, y }, since: 7 })),
 ];
 const SETS = [
   { id: 'set-navidad', name: 'Elfo de Navidad', items: ['taller', 'pelo-elfo', 'cara-elfo', 'gorro-elfo', 'cuello-elfo'] },

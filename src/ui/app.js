@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 const esc = clean;
 let data, state, link = { linked: false }, mail = { in: [], out: [], canOpen: true }, update = null, session = null, tab = 'programas', trying = null, month = new Date(), drawn;
 const TABS = { programas: 'Programas', calendario: 'Calendario', tienda: 'Tienda', logros: 'Logros', juntos: 'Juntos', ajustes: 'Ajustes' };
-const KINDS = { sets: 'Conjuntos', bg: 'Fondos', look: 'Caras', fur: 'Pelo', head: 'Cabeza', eyes: 'Gafas', neck: 'Cuello', back: 'Espalda' };
+const KINDS = { sets: 'Conjuntos', bg: 'Fondos', look: 'Caras', fur: 'Pelo', head: 'Cabeza', eyes: 'Gafas', neck: 'Cuello', back: 'Espalda', mueble: 'Muebles' };
 let hearing = false, kind = 'sets', cal = 'mes', picked = null, found = [];
 /** Color fijo de cada asignatura, por orden de creación. A partir de la novena no hay color propio. */
 const tone = (x) => { const i = state.subjects.indexOf(x); return i < 8 ? `var(--s${i})` : 'var(--s-other)'; };
@@ -36,7 +36,7 @@ function room() {
   document.documentElement.classList.toggle('dark', state.dark);
   $('coinCount').textContent = state.coins;
   $('coins').title = plural(state.coins, 'moneda', 'monedas');
-  const worn = !trying ? state.worn : trying.items ? outfit(trying) : { ...state.worn, [trying.slot]: trying.id };
+  const worn = !trying || trying.slot === 'mueble' ? state.worn : trying.items ? outfit(trying) : { ...state.worn, [trying.slot]: trying.id };
   if (room.bg !== worn.bg) {
     room.bg = worn.bg;
     const plain = worn.bg === 'habitacion';
@@ -47,6 +47,7 @@ function room() {
   const k = JSON.stringify([state.face, worn, mood]);
   if (k !== drawn) { drawn = k; $('flufli').innerHTML = drawFlufli({ face: state.face, worn, mood }); }
   $('name').textContent = state.name;
+  decor();
   const g = state.prog;
   $('streak').lastElementChild.textContent = g.streak;
   $('streak').setAttribute('aria-label', `Racha de ${plural(g.streak, 'día', 'días')}`);
@@ -81,6 +82,46 @@ function room() {
   $('status').textContent = status;
   if ($('actions').dataset.html !== actions) { $('actions').dataset.html = actions; $('actions').innerHTML = actions; }
 }
+/* Muebles: se arrastran por la habitación y se quedan donde los sueltes. */
+let moving = null, decorKey = '';
+function decor() {
+  if (moving) return;
+  const list = trying && trying.slot === 'mueble' ? [...state.decor, { id: trying.id, ...trying.at, trying: true }] : state.decor;
+  const k = JSON.stringify([list, state.dark, list.some((d) => d.id === 'reloj') && Math.floor(Date.now() / 60000)]);
+  if (k === decorKey) return;
+  decorKey = k;
+  const id = document.activeElement?.dataset?.piece;
+  $('decor').innerHTML = decorHTML(list, state.dark, (x) => itemById(x).name);
+  if (id) $('decor').querySelector(`[data-piece="${id}"]`)?.focus();
+}
+setInterval(() => { if (data) decor(); }, 10000);
+$('decor').addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.piece');
+  if (!el || e.button || !state.decor.some((d) => d.id === el.dataset.piece)) return;
+  el.setPointerCapture(e.pointerId);
+  moving = { el, sx: e.clientX, sy: e.clientY, x: parseFloat(el.style.left), y: parseFloat(el.style.top), moved: false };
+});
+$('decor').addEventListener('pointermove', (e) => {
+  if (!moving) return;
+  const b = $('room').getBoundingClientRect(), m = moving;
+  m.nx = Math.min(98, Math.max(2, m.x + ((e.clientX - m.sx) / b.width) * 100));
+  m.ny = Math.min(78, Math.max(6, m.y + ((e.clientY - m.sy) / b.height) * 100));
+  m.moved = true;
+  m.el.style.left = m.nx + '%'; m.el.style.top = m.ny + '%';
+  m.el.classList.toggle('front', m.ny > 67);
+});
+for (const ev of ['pointerup', 'pointercancel']) $('decor').addEventListener(ev, () => { const m = moving; moving = null; if (m && m.moved) flufli.moveDecor(m.el.dataset.piece, m.nx, m.ny); });
+$('decor').addEventListener('keydown', (e) => {
+  const d = state.decor.find((x) => x.id === e.target.dataset.piece), v = { ArrowLeft: [-1.5, 0], ArrowRight: [1.5, 0], ArrowUp: [0, -1.5], ArrowDown: [0, 1.5] }[e.key];
+  if (d && v) { e.preventDefault(); flufli.moveDecor(d.id, d.x + v[0], d.y + v[1]); }
+});
+function visit() {
+  const f = link.friend;
+  $('vsTitle').textContent = `La habitación de ${f.name}`;
+  $('vsRoom').innerHTML = `${drawScene(f.worn.bg || 'habitacion')}${decorHTML(f.decor, state.dark)}<div class="who">${drawFlufli({ face: f.face, worn: f.worn, mood: f.online && f.phase !== 'rest' ? 'ok' : 'sleep', uid: 'visita' })}</div>`;
+  $('visit').showModal();
+}
+$('vsOk').onclick = () => $('visit').close();
 $('actions').addEventListener('click', async (e) => {
   const what = e.target.dataset.do;
   if (what === 'untry') { trying = null; render(); }
@@ -211,10 +252,10 @@ const views = {
       }).join('')}</div>
       <h2>¿Tienes un código?</h2>
       <form id="codeForm"><input type="text" name="code" placeholder="Escríbelo aquí" aria-label="Código de regalo" autocomplete="off" spellcheck="false" required><button class="plain">Canjear</button></form>`;
-    const tip = { bg: `El fondo se ve en esta ventana. Mientras estudias, ${esc(state.name)} sale sin fondo.`, look: 'Las gafas y los gorros se pueden combinar con cualquier cara, también con tu foto.' }[kind];
+    const tip = { bg: `El fondo se ve en esta ventana. Mientras estudias, ${esc(state.name)} sale sin fondo.`, mueble: `Arrástralos por la habitación para colocarlos. Caben ${data.maxDecor}; haz clic aquí en uno para recogerlo.`, look: 'Las gafas y los gorros se pueden combinar con cualquier cara, también con tu foto.' }[kind];
     return chips + (tip ? `<p class="hint">${tip}</p>` : '') + `<div class="shop">${data.items.filter((i) => i.slot === kind).map((i) => {
-      const worn = state.worn[kind] === i.id;
-      const small = worn ? 'Puesto' : i.prize && !owns(i.id) ? 'Premio de logro' : i.id === 'foto' && !state.face ? 'Elegir foto' : i.price === 0 ? 'Gratis' : owns(i.id) ? 'Poner' : coin(i.price);
+      const worn = kind === 'mueble' ? state.decor.some((d) => d.id === i.id) : state.worn[kind] === i.id;
+      const small = worn ? (kind === 'mueble' ? 'Colocado' : 'Puesto') : i.prize && !owns(i.id) ? 'Premio de logro' : i.id === 'foto' && !state.face ? 'Elegir foto' : i.price === 0 ? 'Gratis' : owns(i.id) ? 'Poner' : coin(i.price);
       return `<button class="item k-${kind}${worn ? ' worn' : ''}${trying && trying.id === i.id ? ' trying' : ''}" data-item="${i.id}" aria-pressed="${worn}">${drawItem(i, state.face)}<span>${i.name}</span><small>${small}</small></button>`;
     }).join('')}</div>`;
   },
@@ -251,7 +292,7 @@ const views = {
     const says = !f.online ? `Última vez ${seen()}` : f.paused ? 'En pausa' : { study: `Estudiando, quedan ${ends(f)}`, rest: `Descansando, quedan ${ends(f)}`, studyDone: 'A punto de descansar', restDone: 'A punto de volver', finished: 'Ha terminado un programa', idle: 'Tiene la app abierta' }[f.phase];
     return `<div class="duo">${drawScene(state.worn.bg, true)}<figure>${drawFlufli({ face: state.face, worn: state.worn, uid: 'yo' })}<figcaption>${esc(state.name)}</figcaption></figure><figure class="${f.online ? '' : 'away'}">${drawFlufli({ face: f.face, worn: f.worn, mood, uid: 'el' })}<figcaption>${name}</figcaption></figure></div>
       <p class="says">${name}: ${says}</p>${net}
-      <div class="row">${f.canJoin ? `<button class="go" data-room="with">Unirme a su bloque</button>` : ''}<button class="plain" data-room="cheer"${f.online && link.connected ? '' : ' disabled'}>Mandar ánimos</button><button class="plain" data-room="note"${f.notes ? '' : ' disabled'}>Escribir una nota</button></div>
+      <div class="row">${f.canJoin ? `<button class="go" data-room="with">Unirme a su bloque</button>` : ''}<button class="plain" data-room="cheer"${f.online && link.connected ? '' : ' disabled'}>Mandar ánimos</button><button class="plain" data-room="note"${f.notes ? '' : ' disabled'}>Escribir una nota</button>${f.level >= 7 ? '<button class="plain" data-room="visit">Visitar su habitación</button>' : ''}</div>
       ${f.notes ? '' : `<p class="hint">Para mandar notas, ${name} tiene que actualizar su Flufli.</p>`}
       ${notesPanel(name)}
       <h2>Meta de esta semana</h2>
@@ -406,6 +447,7 @@ $('panel').addEventListener('click', (e) => {
   else if (d.item) {
     const it = itemById(d.item);
     if (it.id === 'foto' && !state.face) return pick('photo');
+    if (it.slot === 'mueble' && !state.decor.some((x) => x.id === it.id) && state.decor.length >= data.maxDecor) return toast(`Ya hay ${data.maxDecor} muebles. Recoge alguno antes.`);
     if (owns(it.id)) { trying = null; flufli.wear(it.id); }
     else trying = trying && trying.id === it.id ? null : it;
     render();
@@ -432,6 +474,7 @@ async function roomAction(what) {
   if (what === 'copy') { flufli.copyCode(); toast('Código copiado'); }
   if (what === 'with') { Sound.stop(); flufli.startWith(); }
   if (what === 'cheer') toast((await flufli.cheer()) ? `Ánimos enviados a ${link.friend.name}` : 'Espera unos segundos antes de mandar más');
+  if (what === 'visit') visit();
   if (what === 'note') Editor.open(link.friend.name);
   if (what === 'leave') $('leave').showModal();
 }
@@ -452,7 +495,7 @@ $('panel').addEventListener('submit', async (e) => {
     if (r === null) return toast('Ese código no vale. Revisa que esté entero.');
     if (r === 'tenido') return toast('Ya tienes ese regalo');
     render(true);
-    return toast(`¡Regalo conseguido! ${r.name} ya es tuyo. Haz clic en el conjunto para ponerlo.`);
+    return toast(`¡Regalo conseguido! ${r.name} ya es tuyo. Haz clic en el conjunto para ponerlo. En Muebles tienes otra sorpresa.`);
   }
   if (e.target.id === 'taskForm') { if (await flufli.study('addTask', f.text)) { render(true); $('taskForm').firstElementChild.focus(); } else toast('Ya tienes 12 tareas pendientes. Tacha alguna antes.'); return; }
   if (e.target.id === 'subjForm') { if (!(await flufli.study('addSubject', f.name))) toast('Puedes tener hasta 16 asignaturas'); render(true); return; }

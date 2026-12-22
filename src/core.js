@@ -22,7 +22,7 @@ function defaults() {
     custom: [], programId: 'clasico',
     bellStudy: 'campanita', bellRest: 'marimba', volume: 0.6, customSound: null,
     goal: 60, restDays: 2, goalDays: {}, bestStreak: 0, completed: 0, togetherMs: 0, bond: 0, ballBest: 0, unlocked: {},
-    ambient: 'no', ambientVolume: 0.5, tasks: [],
+    decor: [], ambient: 'no', ambientVolume: 0.5, tasks: [],
     subjects: [], subjectId: null, bySubject: {}, exams: [], examTold: null, icsUrl: null,
     room: null, deviceId: null, friend: null, showFriend: true, lively: true, sharePhoto: false, faceSmall: null,
     joint: { min: 600, at: 0 }, jointPaid: null,
@@ -62,13 +62,29 @@ function buy(s, id) {
   if (!it || it.prize || owns(s, id) || s.coins < it.price) return false;
   s.coins -= it.price;
   s.owned.push(id);
-  s.worn[it.slot] = id;
+  if (it.slot === 'mueble') toggleDecor(s, it); else s.worn[it.slot] = id;
+  return true;
+}
+const MAX_DECOR = 12;
+/** Coloca un mueble en su sitio de siempre, o lo recoge. false si ya no caben más. */
+function toggleDecor(s, it) {
+  if (s.decor.some((d) => d.id === it.id)) { s.decor = s.decor.filter((d) => d.id !== it.id); return true; }
+  if (s.decor.length >= MAX_DECOR) return false;
+  s.decor.push({ id: it.id, ...it.at });
+  return true;
+}
+function moveDecor(s, id, x, y) {
+  const d = s.decor.find((e) => e.id === id);
+  if (!d || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+  d.x = Math.round(Math.min(98, Math.max(2, x)) * 10) / 10;
+  d.y = Math.round(Math.min(78, Math.max(6, y)) * 10) / 10;
   return true;
 }
 /** Se pone, o se quita si ya lo llevaba (pelo, cara y fondo vuelven a los de siempre). */
 function wear(s, id) {
   const it = item(id);
   if (!it || !owns(s, id)) return false;
+  if (it.slot === 'mueble') return toggleDecor(s, it);
   s.worn[it.slot] = s.worn[it.slot] === id ? BASE[it.slot] || null : id;
   return true;
 }
@@ -250,6 +266,6 @@ function isDark(theme, now, zone) {
 }
 
 module.exports = {
-  PROGRAMS, ITEMS, SETS, owns, setPrice, useSet, migrate, BELLS, MIN, bonusFor, defaults, dayKey, allPrograms, findProgram,
+  moveDecor, MAX_DECOR, PROGRAMS, ITEMS, SETS, owns, setPrice, useSet, migrate, BELLS, MIN, bonusFor, defaults, dayKey, allPrograms, findProgram,
   addProgram, removeProgram, buy, wear, applySettings, Session, sunTimes, isDark,
 };

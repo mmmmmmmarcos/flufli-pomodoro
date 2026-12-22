@@ -324,3 +324,28 @@ table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px
 th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 th:first-child { text-align: left; }
 tbody th { font-weight: 600; }
+
+/* Muebles */
+#room { --u: calc(min(270px, 40vh) / 200); }
+#decor { position: absolute; inset: 0; }
+.hasexam #decor { transform: translateY(-3%); }
+.piece { position: absolute; transform: translate(-50%, -100%); z-index: 1; cursor: grab; touch-action: none; }
+.piece svg { display: block; width: 100%; overflow: visible; }
+.piece:active { cursor: grabbing; }
+.piece:hover svg { filter: drop-shadow(0 0 5px var(--paper)); }
+.piece:focus-visible { outline: 3px solid var(--focus); border-radius: 12px; }
+#decor:not(:has(.front)) { z-index: 0; }
+#flufli { z-index: 2; pointer-events: none; }
+.piece.front { z-index: 3; }
+#coins, #streak { z-index: 4; }
+#card { z-index: 5; }
+.swim { animation: swim 6s ease-in-out infinite; }
+@keyframes swim { 0%, 100% { transform: translateX(-20px); } 48% { transform: translateX(4px); } }
+.item.k-mueble svg { height: 84px; }
+.item .swim, .prize .swim { animation: none; }
+#visit { width: 430px; padding: 20px 24px; max-height: 96vh; }
+.visit { --u: 1.05px; position: relative; height: min(560px, 74vh); border-radius: 20px; overflow: hidden; margin: 10px 0 14px; }
+.visit .scene { position: absolute; inset: 0; }
+.dark .visit .scene { filter: brightness(.72); }
+.visit .piece { cursor: default; pointer-events: none; }
+.visit .who { position: absolute; left: 50%; top: 66%; width: calc(var(--u) * 200); transform: translate(-50%, -92%); z-index: 2; }
