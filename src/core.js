@@ -1,0 +1,206 @@
+// Lógica pura de Flufli: sin Electron, para poder probarla con `npm test`.
+const PROGRAMS = [
+  { id: 'clasico', name: 'Clásico', study: 25, rest: 5, blocks: 4 },
+  { id: 'suave', name: 'Suave', study: 15, rest: 5, blocks: 4 },
+  { id: 'largo', name: 'Largo', study: 50, rest: 10, blocks: 3 },
+  { id: 'profundo', name: 'Profundo', study: 90, rest: 20, blocks: 2 },
+];
+
+// slot: dónde se lleva puesto. Cada hueco admite una sola cosa a la vez.
+const ITEMS = [
+  { id: 'flor', slot: 'head', name: 'Margarita', price: 40 },
+  { id: 'gorrolana', slot: 'head', name: 'Gorro de lana', price: 90 },
+  { id: 'navidad', slot: 'head', name: 'Gorro de Navidad', price: 120 },
+  { id: 'dormir', slot: 'head', name: 'Gorro de dormir', price: 150 },
+  { id: 'birrete', slot: 'head', name: 'Birrete', price: 300 },
+  { id: 'chistera', slot: 'head', name: 'Chistera', price: 450 },
+  { id: 'corona', slot: 'head', name: 'Corona', price: 1000 },
+  { id: 'redondas', slot: 'eyes', name: 'Gafas redondas', price: 80 },
+  { id: 'corazones', slot: 'eyes', name: 'Gafas de corazones', price: 220 },
+  { id: 'pajarita', slot: 'neck', name: 'Pajarita', price: 60 },
+  { id: 'bufanda', slot: 'neck', name: 'Bufanda', price: 110 },
+  { id: 'cascabel', slot: 'neck', name: 'Cascabel', price: 180 },
+  { id: 'menta', slot: 'fur', name: 'Pelo menta', price: 150 },
+  { id: 'melocoton', slot: 'fur', name: 'Pelo melocotón', price: 150 },
+  { id: 'nube', slot: 'fur', name: 'Pelo nube', price: 250 },
+  { id: 'medianoche', slot: 'fur', name: 'Pelo medianoche', price: 400 },
+];
+const BELLS = ['campanita', 'marimba', 'cuco', 'digital', 'cuenco'];
+const MIN = 60000;
+
+const bonusFor = (p) => Math.round(p.study * p.blocks * 0.2);
+
+function defaults() {
+  return {
+    coins: 0, carryMs: 0, history: {}, name: 'Flufli', face: null,
+    theme: 'auto', petSize: 1, petPos: null,
+    owned: [], worn: { head: null, eyes: null, neck: null, fur: null },
+    custom: [], programId: 'clasico',
+    bellStudy: 'campanita', bellRest: 'marimba', volume: 0.6, customSound: null,
+  };
+}
+
+const int = (v, lo, hi) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo;
+};
+const dayKey = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const allPrograms = (s) => [...PROGRAMS, ...s.custom];
+const findProgram = (s, id) => allPrograms(s).find((p) => p.id === id) || PROGRAMS[0];
+
+function addProgram(s, p) {
+  const prog = {
+    id: 'mio-' + Date.now().toString(36) + s.custom.length,
+    name: String(p.name || '').trim().slice(0, 24) || 'Mi programa',
+    study: int(p.study, 1, 180), rest: int(p.rest, 1, 60), blocks: int(p.blocks, 1, 12),
+  };
+  s.custom.push(prog);
+  s.programId = prog.id;
+  return prog;
+}
+function removeProgram(s, id) {
+  s.custom = s.custom.filter((p) => p.id !== id);
+  if (s.programId === id) s.programId = PROGRAMS[0].id;
+}
+
+function buy(s, id) {
+  const it = ITEMS.find((i) => i.id === id);
+  if (!it || s.owned.includes(id) || s.coins < it.price) return false;
+  s.coins -= it.price;
+  s.owned.push(id);
+  s.worn[it.slot] = id;
+  return true;
+}
+function wear(s, id) {
+  const it = ITEMS.find((i) => i.id === id);
+  if (!it || !s.owned.includes(id)) return false;
+  s.worn[it.slot] = s.worn[it.slot] === id ? null : id;
+  return true;
+}
+
+// Solo se aceptan ajustes conocidos y con valores válidos.
+function applySettings(s, patch) {
+  const bell = (b) => BELLS.includes(b) || (b === 'propio' && s.customSound);
+  const ok = {
+    name: (v) => typeof v === 'string' && v.trim() && (s.name = v.trim().slice(0, 18)),
+    face: (v) => (v === null || (typeof v === 'string' && v.startsWith('data:image/') && v.length < 2e6)) && (s.face = v),
+    theme: (v) => ['pastel', 'oscuro', 'auto'].includes(v) && (s.theme = v),
+    petSize: (v) => [0.8, 1, 1.3].includes(v) && (s.petSize = v),
+    bellStudy: (v) => bell(v) && (s.bellStudy = v),
+    bellRest: (v) => bell(v) && (s.bellRest = v),
+    volume: (v) => Number.isFinite(v) && (s.volume = Math.min(1, Math.max(0, v))),
+    programId: (v) => allPrograms(s).some((p) => p.id === v) && (s.programId = v),
+  };
+  for (const k of Object.keys(patch || {})) if (Object.hasOwn(ok, k)) ok[k](patch[k]);
+}
+
+/* Fases: study -> studyDone (suena, espera clic) -> rest -> restDone (suena, espera clic) -> study ...
+   Al acabar el último bloque: finished. */
+class Session {
+  constructor(state, program) {
+    this.state = state;
+    this.program = program;
+    this.done = 0;
+    this.earned = 0;
+    this.studiedMs = 0;
+    this.paused = false;
+    this.start('study');
+  }
+  start(phase) {
+    this.phase = phase;
+    this.left = (phase === 'study' ? this.program.study : this.program.rest) * MIN;
+  }
+  get waiting() { return ['studyDone', 'restDone', 'finished'].includes(this.phase); }
+
+  /** Avanza el reloj. Devuelve true si acaba de sonar el timbre. */
+  tick(ms, now = new Date()) {
+    if (this.paused || this.waiting) return false;
+    const d = Math.min(ms, this.left);
+    this.left -= d;
+    if (this.phase === 'study') this.credit(d, now);
+    if (this.left > 0) return false;
+    if (this.phase === 'rest') this.phase = 'restDone';
+    else {
+      this.done++;
+      if (this.done >= this.program.blocks) {
+        this.phase = 'finished';
+        this.bonus = bonusFor(this.program);
+        this.state.coins += this.bonus;
+        this.earned += this.bonus;
+      } else this.phase = 'studyDone';
+    }
+    return true;
+  }
+  credit(ms, now) {
+    const s = this.state, k = dayKey(now);
+    s.history[k] = (s.history[k] || 0) + ms;
+    this.studiedMs += ms;
+    s.carryMs += ms;
+    const c = Math.floor(s.carryMs / MIN);
+    s.carryMs -= c * MIN;
+    s.coins += c;
+    this.earned += c;
+  }
+  /** Clic en la mascota. Devuelve 'end' si el programa ha terminado. */
+  click() {
+    if (this.paused) { this.paused = false; return 'resume'; }
+    if (this.phase === 'studyDone') { this.start('rest'); return 'rest'; }
+    if (this.phase === 'restDone') { this.start('study'); return 'study'; }
+    if (this.phase === 'finished') return 'end';
+    return 'pet';
+  }
+  /** Se puede cambiar en cuanto acaba un bloque de estudio; el nuevo empieza desde su bloque 1. */
+  get canSwitch() { return ['studyDone', 'rest', 'restDone'].includes(this.phase); }
+  switchProgram(p) {
+    if (!this.canSwitch || p.id === this.program.id) return false;
+    this.program = p;
+    this.done = 0;
+    return true;
+  }
+  view() {
+    return {
+      phase: this.phase, paused: this.paused, waiting: this.waiting, canSwitch: this.canSwitch,
+      left: Math.ceil(this.left / 1000), done: this.done, blocks: this.program.blocks,
+      program: this.program.name, programId: this.program.id,
+      earned: this.earned, bonus: this.bonus || 0, minutes: Math.floor(this.studiedMs / MIN),
+    };
+  }
+}
+
+/* Anochecer. Sin pedir ubicación: se usa la zona horaria de Windows.
+   Fuera de esta lista, noche = de 20:00 a 8:00. */
+const PLACES = {
+  'Europe/Madrid': [40.4, -3.7], 'Atlantic/Canary': [28.1, -15.4], 'Africa/Ceuta': [35.9, -5.3],
+  'Europe/Lisbon': [38.7, -9.1], 'Europe/Paris': [48.9, 2.3], 'Europe/London': [51.5, -0.1],
+  'Europe/Rome': [41.9, 12.5], 'Europe/Berlin': [52.5, 13.4], 'America/Mexico_City': [19.4, -99.1],
+  'America/Bogota': [4.7, -74.1], 'America/Lima': [-12, -77], 'America/Santiago': [-33.4, -70.7],
+  'America/Argentina/Buenos_Aires': [-34.6, -58.4], 'America/Buenos_Aires': [-34.6, -58.4],
+  'America/Caracas': [10.5, -66.9], 'America/New_York': [40.7, -74],
+};
+function sunTimes(date, zone) {
+  const at = (h) => new Date(date.getFullYear(), date.getMonth(), date.getDate(), h);
+  const pos = PLACES[zone];
+  if (!pos) return { rise: at(8), set: at(20) };
+  const rad = Math.PI / 180, [lat, lon] = pos;
+  const noonUTC = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+  const n = (noonUTC - Date.UTC(date.getFullYear(), 0, 0, 12)) / 864e5;
+  const b = (2 * Math.PI * (n - 81)) / 364;
+  const eot = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
+  const decl = 23.45 * rad * Math.sin((2 * Math.PI * (284 + n)) / 365);
+  const cosH = (Math.sin(-0.833 * rad) - Math.sin(lat * rad) * Math.sin(decl)) / (Math.cos(lat * rad) * Math.cos(decl));
+  const half = (Math.acos(Math.max(-1, Math.min(1, cosH))) / rad) * 4 * MIN;
+  const noon = noonUTC - (4 * lon + eot) * MIN;
+  return { rise: new Date(noon - half), set: new Date(noon + half) };
+}
+function isDark(theme, now, zone) {
+  if (theme !== 'auto') return theme === 'oscuro';
+  const { rise, set } = sunTimes(now, zone);
+  return now < rise || now >= set;
+}
+
+module.exports = {
+  PROGRAMS, ITEMS, BELLS, MIN, bonusFor, defaults, dayKey, allPrograms, findProgram,
+  addProgram, removeProgram, buy, wear, applySettings, Session, sunTimes, isDark,
+};

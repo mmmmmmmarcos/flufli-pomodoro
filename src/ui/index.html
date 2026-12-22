@@ -1,0 +1,27 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src data:; style-src 'self' 'unsafe-inline'"><title>Flufli Pomodoro</title>
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="app.css"></head>
+<body>
+<section id="room" aria-label="Habitación de la mascota">
+  <div id="window" aria-hidden="true"><i></i><b></b><b></b><b></b></div>
+  <div id="coins"><span class="coin"></span><span id="coinCount"></span></div>
+  <div id="floor"></div><div id="rug"></div>
+  <div id="flufli"></div>
+  <div id="card">
+    <h1 id="name"></h1>
+    <p id="status" aria-live="polite"></p>
+    <div id="actions"></div>
+  </div>
+</section>
+<main>
+  <div id="update" role="status" hidden><span></span><button class="plain">Reiniciar y actualizar</button></div>
+  <nav role="tablist" id="tabs"></nav>
+  <div id="panel" role="tabpanel" tabindex="-1"></div>
+</main>
+<dialog id="crop">
+  <h2>Coloca tu foto</h2><p>Arrástrala hasta que quede dentro del círculo.</p>
+  <canvas id="cropCanvas" width="400" height="400"></canvas>
+  <label>Tamaño <input type="range" id="cropZoom" min="1" max="4" step="0.01"></label>
+  <div class="row"><button class="plain" id="cropCancel">Cancelar</button><button class="go" id="cropOk">Usar foto</button></div>
+</dialog>
+<div id="toast" role="status"></div>
+<script src="mascot.js"></script><script src="sounds.js"></script><script src="app.js"></script></body></html>

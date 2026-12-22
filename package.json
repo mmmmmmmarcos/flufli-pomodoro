@@ -1,0 +1,55 @@
+{
+  "name": "flufli-pomodoro",
+  "productName": "Flufli Pomodoro",
+  "version": "0.2.0",
+  "description": "Temporizador pomodoro con una mascota que estudia contigo",
+  "author": "Marcos",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/core.test.js test/updates.test.js",
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "test:app": "node test/e2e.js",
+    "release": "electron-builder --win nsis --x64 --publish always"
+  },
+  "build": {
+    "publish": {
+      "provider": "github",
+      "owner": "mmmmmmmarcos",
+      "repo": "flufli-pomodoro",
+      "releaseType": "release"
+    },
+    "appId": "app.flufli.pomodoro",
+    "files": [
+      "src/**/*",
+      "build/icon.png"
+    ],
+    "electronLanguages": [
+      "es",
+      "en-US"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "artifactName": "Flufli-Pomodoro-Instalador-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mmmmmmmarcos/flufli-pomodoro.git"
+  }
+}

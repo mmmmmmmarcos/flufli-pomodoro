@@ -1,0 +1,35 @@
+# Flufli Pomodoro
+
+Necesitas Node.js 22 o superior.
+
+    npm install      # la primera vez
+    npm start        # abrir la app
+    npm test         # pruebas del temporizador, monedas y tienda
+    npm run dist     # crear el instalador de Windows en dist/
+
+Para probar rápido (300 veces más deprisa), en PowerShell:
+
+    $env:FLUFLI_SPEED=300; npm start
+
+Esos minutos acelerados sí suman monedas y horas. Para no mezclarlos con los tuyos:
+
+    $env:FLUFLI_DATA="$env:TEMP\flufli-pruebas"
+
+- `src/core.js`: programas, precios, monedas, fases y anochecer. Aquí se cambian precios y tiempos.
+- `src/main.js`: ventanas, mascota flotante y menú.
+- `src/ui/mascot.js`: dibujo de Flufli y de los complementos.
+- `src/ui/sounds.js`: timbres.
+
+Los datos se guardan en `%APPDATA%\flufli-pomodoro\flufli.json`.
+
+## Sacar una versión nueva
+
+1. Sube el número de `version` en `package.json` (por ejemplo, de 0.2.0 a 0.3.0) y haz commit.
+2. Crea la etiqueta con el mismo número y súbela:
+
+       git tag v0.3.0
+       git push origin main v0.3.0
+
+GitHub prueba la app en Windows, crea el instalador y lo publica en Releases.
+Las apps instaladas lo detectan al abrirse o en menos de 4 horas.
+Si alguna prueba falla, no se publica nada.

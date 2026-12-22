@@ -1,0 +1,26 @@
+const { contextBridge, ipcRenderer } = require('electron');
+const on = (ch) => (fn) => ipcRenderer.on(ch, (_e, v) => fn(v));
+contextBridge.exposeInMainWorld('flufli', {
+  init: () => ipcRenderer.invoke('init'),
+  set: (patch) => ipcRenderer.send('set', patch),
+  buy: (id) => ipcRenderer.invoke('buy', id),
+  wear: (id) => ipcRenderer.send('wear', id),
+  addProgram: (p) => ipcRenderer.send('addProgram', p),
+  removeProgram: (id) => ipcRenderer.send('removeProgram', id),
+  setSound: (name, data) => ipcRenderer.invoke('setSound', name, data),
+  getSound: () => ipcRenderer.invoke('getSound'),
+  resetPet: () => ipcRenderer.send('resetPet'),
+  checkUpdate: () => ipcRenderer.send('checkUpdate'),
+  installUpdate: () => ipcRenderer.send('installUpdate'),
+  start: () => ipcRenderer.send('start'),
+  hide: () => ipcRenderer.send('hide'),
+  pause: () => ipcRenderer.send('pause'),
+  stop: () => ipcRenderer.send('stop'),
+  petDown: () => ipcRenderer.send('petDown'),
+  petUp: (cancel) => ipcRenderer.send('petUp', cancel),
+  petClick: () => ipcRenderer.send('petClick'),
+  petMenu: (programs) => ipcRenderer.send('petMenu', programs),
+  petHover: (over) => ipcRenderer.send('petHover', over),
+  onState: on('state'), onSession: on('session'), onRing: on('ring'), onHush: on('hush'),
+  onReact: on('react'), onSummary: on('summary'), onUpdate: on('update'),
+});

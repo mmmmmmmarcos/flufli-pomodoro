@@ -1,0 +1,267 @@
+const { app, BrowserWindow, Menu, ipcMain, screen, powerMonitor, nativeTheme } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const core = require('./core');
+const openStore = require('./store');
+const startUpdates = require('./updates');
+
+if (process.env.FLUFLI_DATA) app.setPath('userData', process.env.FLUFLI_DATA);
+const SPEED = app.isPackaged ? 1 : Number(process.env.FLUFLI_SPEED) || 1; // solo para probar rápido
+const BASE = { w: 250, h: 316 };
+const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const ui = (f) => path.join(__dirname, 'ui', f);
+
+let store, state, win, pet, session, drag, dark, updates, quitting = false;
+
+const send = (w, ch, v) => { if (w && !w.isDestroyed()) w.webContents.send(ch, v); };
+const both = (ch, v) => { send(win, ch, v); send(pet, ch, v); };
+
+function publicState() {
+  const { petPos, carryMs, ...s } = state;
+  const sun = core.sunTimes(new Date(), ZONE);
+  return { ...s, dark, sunset: +sun.set, sunrise: +sun.rise };
+}
+function refreshTheme() {
+  dark = core.isDark(state.theme, new Date(), ZONE);
+  nativeTheme.themeSource = dark ? 'dark' : 'light';
+}
+function changed() { refreshTheme(); store.save(); both('state', publicState()); }
+const pushSession = () => both('session', session ? session.view() : null);
+
+function webPreferences() {
+  return { preload: path.join(__dirname, 'preload.js'), autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false, spellcheck: false };
+}
+function lockDown(w) {
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.webContents.on('will-navigate', (e) => e.preventDefault());
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1020, height: 720, minWidth: 860, minHeight: 620, show: false,
+    title: 'Flufli Pomodoro', icon: path.join(__dirname, '../build/icon.png'),
+    backgroundColor: dark ? '#2b2339' : '#dff1ea', webPreferences: webPreferences(),
+  });
+  win.removeMenu();
+  lockDown(win);
+  win.loadFile(ui('index.html'));
+  win.once('ready-to-show', () => win.show());
+  // Con una sesión en marcha, cerrar la ventana solo la esconde: Flufli sigue contando.
+  win.on('close', (e) => { if (session && !quitting) { e.preventDefault(); win.hide(); } });
+  win.on('closed', () => { win = null; });
+}
+function showWindow() {
+  if (!win) return createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+/* ---------- Mascota flotante ---------- */
+const petSize = () => ({ width: Math.round(BASE.w * state.petSize), height: Math.round(BASE.h * state.petSize) });
+function petBounds(pos) {
+  const size = petSize();
+  const area = pos
+    ? screen.getDisplayNearestPoint({ x: Math.round(pos.x + size.width / 2), y: Math.round(pos.y + size.height / 2) }).workArea
+    : screen.getPrimaryDisplay().workArea;
+  const p = pos || { x: area.x, y: area.y + area.height - size.height };
+  return {
+    x: Math.round(Math.min(Math.max(p.x, area.x), area.x + area.width - size.width)),
+    y: Math.round(Math.min(Math.max(p.y, area.y), area.y + area.height - size.height)),
+    ...size,
+  };
+}
+const placePet = () => { if (pet) pet.setBounds(petBounds(state.petPos)); };
+
+function createPet() {
+  pet = new BrowserWindow({
+    ...petBounds(state.petPos), transparent: true, frame: false, resizable: false, maximizable: false,
+    minimizable: false, fullscreenable: false, skipTaskbar: true, hasShadow: false, show: false,
+    alwaysOnTop: true, title: 'Flufli', webPreferences: webPreferences(),
+  });
+  pet.setAlwaysOnTop(true, 'screen-saver');
+  lockDown(pet);
+  pet.loadFile(ui('pet.html'));
+  pet.once('ready-to-show', () => { if (pet) pet.showInactive(); });
+  const own = pet;
+  pet.on('closed', () => {
+    if (pet !== own) return;
+    pet = null;
+    endDrag();
+    if (session && !quitting) finish(); // p. ej. Alt+F4 sobre la mascota
+  });
+}
+function endDrag() { if (drag) clearInterval(drag.timer); drag = null; }
+
+/* ---------- Sesión ---------- */
+function startSession() {
+  if (session) return win && win.hide();
+  session = new core.Session(state, core.findProgram(state, state.programId));
+  last = Date.now();
+  createPet();
+  pushSession();
+  if (win) win.hide();
+}
+function finish() {
+  if (!session) return;
+  const summary = session.view();
+  session = null;
+  const p = pet; pet = null;
+  endDrag();
+  if (p && !p.isDestroyed()) p.destroy();
+  changed();
+  pushSession();
+  showWindow();
+  send(win, 'summary', summary);
+}
+function clickPet() {
+  if (!session) return;
+  const r = session.click();
+  if (r === 'end') return finish();
+  if (r === 'pet') return send(pet, 'react');
+  send(pet, 'hush');
+  last = Date.now();
+  pushSession();
+}
+function togglePause() {
+  if (!session || session.waiting) return;
+  session.paused = !session.paused;
+  last = Date.now();
+  store.save();
+  pushSession();
+}
+function switchTo(id) {
+  if (!session || !session.switchProgram(core.findProgram(state, id))) return;
+  state.programId = id;
+  changed();
+  pushSession();
+}
+function petMenu(onlyPrograms) {
+  if (!session || !pet) return;
+  const programs = core.allPrograms(state).map((p) => ({
+    label: `${p.name}  (${p.study}/${p.rest} min, ${p.blocks} bloques)`, type: 'radio',
+    checked: p.id === session.program.id, click: () => switchTo(p.id),
+  }));
+  const menu = onlyPrograms ? programs : [
+    { label: session.paused ? 'Reanudar' : 'Pausar', enabled: !session.waiting, click: togglePause },
+    session.canSwitch
+      ? { label: 'Cambiar programa', submenu: programs }
+      : { label: 'Cambiar programa (en el descanso)', enabled: false },
+    { label: 'Abrir la ventana', click: showWindow },
+    { type: 'separator' },
+    { label: 'Terminar la sesión', click: finish },
+  ];
+  Menu.buildFromTemplate(menu).popup({ window: pet });
+}
+
+let last = Date.now(), lastSecond = null, lastCoins = 0, lastSave = 0;
+function loop() {
+  const now = Date.now(), dt = now - last;
+  last = now;
+  if (!session) return;
+  // Un salto grande significa que el ordenador ha dormido: ese rato no cuenta como estudio.
+  if (dt > 15000 && !session.waiting) {
+    session.paused = true;
+    return pushSession();
+  }
+  const rang = session.tick(Math.max(0, dt) * SPEED);
+  if (rang) {
+    changed();
+    pushSession();
+    if (pet) pet.moveTop();
+    return send(pet, 'ring', session.phase === 'restDone' ? 'bellRest' : 'bellStudy');
+  }
+  const sec = Math.ceil(session.left / 1000);
+  if (sec !== lastSecond) { lastSecond = sec; pushSession(); }
+  if (state.coins !== lastCoins) { lastCoins = state.coins; both('state', publicState()); }
+  if (now - lastSave > 20000 && session.phase === 'study') { lastSave = now; store.save(); }
+}
+
+/* ---------- Mensajes de las ventanas ---------- */
+const on = (ch, fn) => ipcMain.on(ch, (_e, ...a) => fn(...a));
+function wire() {
+  ipcMain.handle('init', () => ({
+    state: publicState(), session: session ? session.view() : null,
+    items: core.ITEMS, bells: core.BELLS,
+    programs: core.PROGRAMS, version: app.getVersion(), update: updates.get(),
+  }));
+  on('set', (patch) => {
+    const size = state.petSize;
+    core.applySettings(state, patch);
+    if (size !== state.petSize) placePet();
+    changed();
+  });
+  ipcMain.handle('buy', (_e, id) => { const ok = core.buy(state, id); if (ok) changed(); return ok; });
+  on('wear', (id) => { if (core.wear(state, id)) changed(); });
+  on('addProgram', (p) => { core.addProgram(state, p || {}); changed(); });
+  on('removeProgram', (id) => { core.removeProgram(state, id); changed(); });
+  ipcMain.handle('setSound', (_e, name, data) => {
+    if (typeof data !== 'string' || !/^data:(audio|video)\//.test(data) || data.length > 3e7) return false;
+    try { fs.writeFileSync(store.soundFile, data); } catch { return false; }
+    state.customSound = String(name).slice(0, 60);
+    changed();
+    return true;
+  });
+  ipcMain.handle('getSound', () => { try { return fs.readFileSync(store.soundFile, 'utf8'); } catch { return null; } });
+  on('resetPet', () => { state.petPos = null; placePet(); changed(); });
+  on('checkUpdate', () => updates.check());
+  on('installUpdate', () => { if (!session) { quitting = true; store.save(); updates.install(); } });
+  on('start', startSession);
+  on('hide', () => win && win.hide());
+  on('pause', togglePause);
+  on('stop', finish);
+  on('petClick', clickPet);
+  on('petMenu', petMenu);
+  on('petHover', (over) => {
+    // Los huecos transparentes dejan pasar el clic a lo que haya detrás.
+    if (pet && process.platform === 'win32' && !drag) pet.setIgnoreMouseEvents(!over, { forward: true });
+  });
+  on('petDown', () => {
+    if (!pet) return;
+    endDrag();
+    const c = screen.getCursorScreenPoint(), b = pet.getBounds();
+    drag = { c, moved: false };
+    drag.timer = setInterval(() => {
+      const n = screen.getCursorScreenPoint(), dx = n.x - c.x, dy = n.y - c.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      drag.moved = true;
+      // setBounds con tamaño fijo: setPosition agranda la ventana con el escalado de Windows.
+      pet.setBounds({ x: b.x + dx, y: b.y + dy, ...petSize() });
+    }, 12);
+  });
+  on('petUp', (cancel) => {
+    if (!drag) return;
+    const moved = drag.moved;
+    endDrag();
+    if (moved && pet) {
+      const { x, y } = pet.getBounds();
+      const b = petBounds({ x, y });
+      state.petPos = { x: b.x, y: b.y };
+      placePet();
+      store.save();
+    } else if (!cancel) clickPet();
+  });
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.setAppUserModelId('app.flufli.pomodoro');
+  app.on('second-instance', showWindow);
+  app.whenReady().then(() => {
+    store = openStore(app.getPath('userData'));
+    state = store.state;
+    lastCoins = state.coins;
+    refreshTheme();
+    updates = startUpdates({ app, onChange: (s) => send(win, 'update', s) });
+    wire();
+    createWindow();
+    setInterval(loop, 200);
+    setInterval(() => { const was = dark; refreshTheme(); if (was !== dark) both('state', publicState()); }, 30000);
+    powerMonitor.on('suspend', () => {
+      if (session && !session.waiting && !session.paused) togglePause();
+    });
+    for (const ev of ['display-removed', 'display-metrics-changed']) screen.on(ev, placePet);
+  });
+  app.on('before-quit', () => { quitting = true; if (store) store.save(); });
+  app.on('window-all-closed', () => app.quit());
+}

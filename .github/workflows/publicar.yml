@@ -1,0 +1,30 @@
+name: Publicar
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: La etiqueta coincide con package.json
+        shell: bash
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: npm test
+      - run: node node_modules/electron/install.js
+      - run: npm run test:app
+      - run: npm run dist
+      - name: El instalador instala
+        shell: pwsh
+        run: |
+          Start-Process (Get-Item dist\*Instalador*.exe) -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Flufli Pomodoro.exe'
+          if (-not $exe) { throw 'No se ha instalado' }
+      - run: npm run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
