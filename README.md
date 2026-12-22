@@ -19,6 +19,8 @@ Esos minutos acelerados sí suman monedas y horas. Para no mezclarlos con los tu
 - `src/ui/scenes.js`: fondos.
 - `src/core.js`: programas, monedas, fases y anochecer. Aquí se cambian los tiempos.
 - `src/main.js`: ventanas, mascota flotante y menú.
+- `src/progress.js`: meta diaria, racha y logros.
+- `src/together.js`: estudiar juntos.
 - `src/ui/mascot.js`: dibujo de Flufli y de los complementos.
 - `src/ui/sounds.js`: timbres.
 
@@ -35,3 +37,10 @@ Los datos se guardan en `%APPDATA%\flufli-pomodoro\flufli.json`.
 GitHub prueba la app en Windows, crea el instalador y lo publica en Releases.
 Las apps instaladas lo detectan al abrirse o en menos de 4 horas.
 Si alguna prueba falla, no se publica nada.
+
+## Estudiar juntos
+
+No hay servidor propio. Las dos apps se hablan a través de dos servidores MQTT públicos y gratuitos
+(HiveMQ y EMQX), usados a la vez por si uno falla. Son servidores de prueba, sin garantía de servicio.
+Todo va cifrado (AES-256-GCM) con una clave que sale del código que compartís. Para usar otros
+servidores, cambia `BROKERS` en `src/together.js`.

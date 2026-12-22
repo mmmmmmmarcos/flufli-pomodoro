@@ -13,6 +13,7 @@ const FURS = {
   'pelo-musgo': ['#9cc777', '#77a857', '#f3f8dc', { ears: 'leaf', feet: '#8a6a50' }],
   'pelo-galaxia': ['#5a49a6', '#41338a', '#d8f5e4', { feet: '#ff9db4' }],
   'pelo-marea': ['#6fcfdb', '#46adc4', '#e6fbf7', { ears: 'fin', feet: '#ff9f8a' }],
+  'pelo-dorado': ['#f8d272', '#dba93f', '#fff6dc', { feet: '#c98a2e' }],
   'pelo-algodon': ['#ffb8d6', '#f394bd', '#fff3e4', { ears: 'candy', feet: '#a9e3cb' }],
 };
 const spots = (f) => [[46, 104], [43, 128], [52, 150], [154, 104], [157, 128], [148, 150], [84, 75], [116, 75], [74, 172], [126, 172], [100, 176]].map(([x, y], i) => f(x, y, i)).join('');
@@ -25,6 +26,7 @@ const DOTS = {
     [[152, 112], [50, 146], [124, 174]].map(([x, y]) => `<path d="M${x - 2.5} ${y + 7}v-7h5v7Z" fill="#fff4e0"/><path d="M${x - 8} ${y}q0-9 8-9t8 9Z" fill="#e8616f"/><circle cx="${x - 2}" cy="${y - 4}" r="1.6" fill="#fff"/>`).join(''),
   'pelo-galaxia': () => spots((x, y, i) => i % 2 ? `<circle cx="${x}" cy="${y}" r="2" fill="#fff"/>` : spark(x, y, 1, ['#ffe9a0', '#ffb3d6', '#a8f0e0'][i % 3])),
   'pelo-marea': () => spots((x, y) => `<path d="M${x - 9} ${y}q4.5 8 9 0q4.5 8 9 0" fill="none" stroke="#d3f7f4" stroke-width="2.6" stroke-linecap="round"/>`),
+  'pelo-dorado': () => spots((x, y, i) => spark(x, y, i % 2 ? 0.8 : 1.2, '#fffbe6')),
   'pelo-algodon': () => spots((x, y, i) => `<rect x="${x - 5}" y="${y - 2}" width="10" height="4" rx="2" fill="${['#fff', '#8fd8ff', '#ffe08a', '#a9e3cb'][i % 4]}" transform="rotate(${i * 50} ${x} ${y})"/>`),
 };
 
@@ -106,6 +108,11 @@ const WEAR = {
   babero: `<path d="M56 160q44 24 88 0l-4 8q8 30-40 32-48-2-40-32Z" fill="#fff" stroke="#ffb8d6" stroke-width="3"/><circle cx="100" cy="186" r="9" fill="#d99a5b"/><circle cx="97" cy="183" r="1.8" fill="#6b4030"/><circle cx="103" cy="186" r="1.8" fill="#6b4030"/><circle cx="98" cy="190" r="1.8" fill="#6b4030"/>`,
   alas: `<g stroke="#a7dcd8" stroke-width="2.5"><path d="M50 130C10 60-24 66-16 100s40 40 66 36Z" fill="#dcf8f4"/><path d="M50 136C6 134-14 160 4 178s42-14 50-34Z" fill="#ffe3f1"/><path d="M150 130c40-70 74-64 66-30s-40 40-66 36Z" fill="#dcf8f4"/><path d="M150 136c44-2 64 24 46 42s-42-14-50-34Z" fill="#ffe3f1"/></g><path d="M40 124Q12 88-4 92M160 124q28-36 44-32" stroke="#a7dcd8" stroke-width="2.5" fill="none"/>${spark(0, 108, 1, '#ffd05f')}${spark(200, 108, 1, '#ffd05f')}${spark(18, 164, 0.8, '#ff9dc0')}${spark(182, 164, 0.8, '#ff9dc0')}`,
   cohete: [22, 178].map((x) => `<path d="M${x - 11} 172l-3 14 8-4 6 20 6-20 8 4-3-14Z" fill="#ffb03f"/><path d="M${x - 5} 174l5 18 5-18Z" fill="#fff0b8"/><path d="M${x - 14} 172v-48q0-24 14-32 14 8 14 32v48Z" fill="#ece9ff" stroke="#b9b1e0" stroke-width="2.5"/><path d="M${x - 13} 116q1-17 13-24 12 7 13 24Z" fill="#ff7d8f"/><circle cx="${x}" cy="134" r="6" fill="#6fcfdb" stroke="#b9b1e0" stroke-width="2.5"/>`).join(''),
+  cinta: `<path d="M150 84l24-6-4 12 12 6-26 4Z" fill="#c9405a"/><path d="M50 78Q100 58 150 78l3 14Q100 72 47 92Z" fill="#e5506a"/><path d="M50 84Q100 64 151 84" fill="none" stroke="#fff" stroke-width="3"/>${spark(100, 75, 1.5, '#ffe08a')}`,
+  'gorro-mago': `<path d="M60 82Q82 50 92 8q28 6 26 22-6-6-12-5 24 28 34 57Z" fill="#4b3f94"/><ellipse cx="100" cy="82" rx="62" ry="11" fill="#5c4eb0"/><path d="M62 78q38 12 76 0l-3-9q-34 10-68 0Z" fill="#ffd05f"/>${spark(94, 42, 1.4, '#ffe08a')}${spark(112, 58, 1, '#fff')}${spark(80, 62, 0.9, '#fff')}<path d="M106 40a7 7 0 1 0 6 10 6 6 0 0 1-6-10Z" fill="#ffe08a"/>`,
+  aureola: `<ellipse cx="100" cy="42" rx="40" ry="11" fill="none" stroke="#fff2b8" stroke-width="13" opacity=".55"/><ellipse cx="100" cy="42" rx="40" ry="11" fill="none" stroke="#ffd05f" stroke-width="7"/><path d="M66 38q14-8 34-8" fill="none" stroke="#fffbe6" stroke-width="3" stroke-linecap="round"/>${spark(150, 30, 1.2, '#ffd05f')}${spark(48, 28, 0.9, '#ffd05f')}`,
+  'collar-corazon': `<path d="M46 160q54 30 108 0" fill="none" stroke="#fff" stroke-width="6"/><path d="M46 160q54 30 108 0" fill="none" stroke="#ff9db4" stroke-width="6" stroke-dasharray="1 9" stroke-linecap="round"/><path d="M100 200c-22-13-19-28-9-28 5 0 8 3 9 7 1-4 4-7 9-7 10 0 13 15-9 28Z" fill="#f0567a" stroke="#c93f62" stroke-width="2"/><path d="M89 180q0-4 4-4" stroke="#ffd0da" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+  medalla: `<path d="M56 160L92 184h16l36-24-8-4-36 20-36-20Z" fill="#5fa9dc"/><path d="M60 158l36 22M140 158l-36 22" stroke="#fff" stroke-width="3"/><circle cx="100" cy="188" r="14" fill="#ffd05f" stroke="#dc9f33" stroke-width="3"/>${spark(100, 188, 1.6, '#fffbe6')}`,
   capa: `<path d="M52 150Q14 176 8 206q18-10 32-2 20-12 60-6 40-6 60 6 14-8 32 2-6-30-44-56Z" fill="#c9405a"/><path d="M40 176q-12 12-16 24M160 176q12 12 16 24" stroke="#9c2d44" stroke-width="4" fill="none" stroke-linecap="round"/>`,
 };
 

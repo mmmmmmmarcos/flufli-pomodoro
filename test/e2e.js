@@ -15,7 +15,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D, { recursive: true }); fs.writeFileSync(AUDIO, wav());
   const h = {}; for (let i = 1; i < 22; i++) if (i % 6) h[`2026-12-${String(i).padStart(2, '0')}`] = ((i * 47) % 290) * 60000;
-  fs.writeFileSync(D + '/flufli.json', JSON.stringify({ coins: 640, history: h, theme: 'pastel' }));
+  fs.writeFileSync(D + '/flufli.json', JSON.stringify({ v: 3, unlocked: Object.fromEntries(require('../src/progress').ACHIEVEMENTS.map((a) => [a.id, '2026-12-01'])), coins: 640, history: h, theme: 'pastel' }));
   const app = await _electron.launch({ args: ['--no-sandbox', '.'], env: { ...process.env, FLUFLI_DATA: D, FLUFLI_SPEED: '300', TZ: 'Europe/Madrid' } });
   const errs = [];
   const watch = (p) => { p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); };
@@ -68,7 +68,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(await p.textContent('#clock'), '¡Completado!');
   await p.mouse.move(box.x + 95, box.y + 130); await p.mouse.down(); await p.mouse.up(); await wait(700);
   console.log('fin', JSON.stringify(await visible())); await shot('11-resumen');
-  const s = saved(); assert.equal(s.coins, 440 + 20 + 4);
+  const s = saved(); assert.equal(s.coins, 440 + 20 + 4 + 0);
   await w.click('[data-tab=ajustes]'); await w.click('[data-v=auto]'); await wait(200);
   console.log(await w.textContent('.set:last-child .hint'));
   // terminar a medias, y reabrir otra sesión

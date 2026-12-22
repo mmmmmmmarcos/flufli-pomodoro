@@ -4,12 +4,14 @@
 <section id="room" aria-label="Habitación de la mascota">
   <div id="scene" aria-hidden="true"></div>
   <div id="window" aria-hidden="true"><i></i><b></b><b></b><b></b></div>
+  <button id="streak" title="Racha de días"><svg viewBox="0 0 24 28" aria-hidden="true"><path d="M12 1c2 6 9 9 9 17a9 9 0 0 1-18 0c0-4 2-6 4-8 0 3 1 4 3 5 1-5 0-9 2-14Z" fill="#ff9a5c"/><path d="M12 14c1 3 4 4 4 8a4 4 0 0 1-8 0c0-3 3-4 4-8Z" fill="#ffe08a"/></svg><span></span></button>
   <div id="coins"><span class="coin"></span><span id="coinCount"></span></div>
   <div id="floor"></div><div id="rug"></div>
   <div id="flufli"></div>
   <div id="card">
     <h1 id="name"></h1>
     <p id="status" aria-live="polite"></p>
+    <div id="today"><span></span><i><b></b></i></div>
     <div id="actions"></div>
   </div>
 </section>
@@ -23,6 +25,10 @@
   <canvas id="cropCanvas" width="400" height="400"></canvas>
   <label>Tamaño <input type="range" id="cropZoom" min="1" max="4" step="0.01"></label>
   <div class="row"><button class="plain" id="cropCancel">Cancelar</button><button class="go" id="cropOk">Usar foto</button></div>
+</dialog>
+<dialog id="leave">
+  <h2>¿Dejar de estudiar juntos?</h2><p>Se borra la conexión en este ordenador. Para volver hará falta un código nuevo.</p>
+  <div class="row"><button class="plain" id="leaveNo">Cancelar</button><button class="go" id="leaveYes">Desconectar</button></div>
 </dialog>
 <div id="toast" role="status"></div>
 <script src="mascot.js"></script><script src="scenes.js"></script><script src="sounds.js"></script><script src="app.js"></script></body></html>

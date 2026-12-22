@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-let state, session, drawn, hopTimer;
+let state, session, link = {}, drawn, drawnFriend, hopTimer, noticeTimer;
 
 function draw() {
   const mood = !session ? 'ok' : session.waiting ? 'happy' : session.phase === 'rest' || session.paused ? 'sleep' : 'ok';
@@ -23,6 +23,23 @@ function render() {
   $('swap').hidden = !(s.waiting && s.canSwitch);
   $('pet').setAttribute('aria-label', `${state.name}. ${$('label').textContent}`);
   document.body.classList.toggle('ringing', s.waiting);
+}
+function friend() {
+  const f = link.friend, show = !!(session && state && state.showFriend && f && f.online);
+  $('friend').hidden = !show;
+  if (!show) return;
+  const mood = f.paused || f.phase === 'rest' ? 'sleep' : 'ok', k = JSON.stringify([f.face, f.worn, mood]);
+  if (k !== drawnFriend) { drawnFriend = k; $('fpet').innerHTML = drawFlufli({ face: f.face, worn: f.worn, mood, uid: 'amigo' }); }
+  const s = Math.max(0, Math.ceil((f.endsAt - Date.now()) / 1000)), timed = !f.paused && ['study', 'rest'].includes(f.phase);
+  $('fbubble').firstElementChild.textContent = timed ? `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : f.name;
+  $('fbubble').lastElementChild.textContent = timed ? `${f.name}, ${f.phase === 'study' ? 'estudio' : 'descanso'}` : f.paused ? 'En pausa' : f.phase === 'idle' ? 'Sin estudiar' : 'Entre bloques';
+}
+setInterval(friend, 1000);
+function notice(list) {
+  $('notice').textContent = list.length > 2 ? `Tienes ${list.length} premios nuevos` : list.join('\n');
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { $('notice').textContent = ''; }, 7000);
+  hop();
 }
 const hop = () => {
   document.body.classList.remove('hop');
@@ -59,4 +76,6 @@ flufli.onSession((s) => { session = s; if (state) render(); });
 flufli.onRing((which) => Sound.ring(state[which], state.volume));
 flufli.onHush(() => { Sound.stop(); hop(); });
 flufli.onReact(hop);
-flufli.init().then((d) => { state = d.state; session = d.session; render(); flufli.petHover(false); });
+flufli.onNotice(notice);
+flufli.onFriend((f) => { link = f; friend(); });
+flufli.init().then((d) => { state = d.state; session = d.session; link = d.friend; render(); friend(); flufli.petHover(false); });

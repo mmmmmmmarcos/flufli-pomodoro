@@ -6,6 +6,7 @@ const PROGRAMS = [
   { id: 'profundo', name: 'Profundo', study: 90, rest: 20, blocks: 2 },
 ];
 
+const { GOALS, JOINT_GOALS } = require('./progress');
 const { BASE, ITEMS, SETS, SET_DISCOUNT } = require('./catalog');
 const BELLS = ['campanita', 'marimba', 'cuco', 'digital', 'cuenco'];
 const MIN = 60000;
@@ -15,12 +16,15 @@ const bonusFor = (p) => Math.round(p.study * p.blocks * 0.2);
 const emptyWorn = () => ({ head: null, eyes: null, neck: null, back: null, ...BASE });
 function defaults() {
   return {
-    v: 2,
+    v: 3,
     coins: 0, carryMs: 0, history: {}, name: 'Flufli', face: null,
     theme: 'auto', petSize: 1, petPos: null,
     owned: [], worn: emptyWorn(),
     custom: [], programId: 'clasico',
     bellStudy: 'campanita', bellRest: 'marimba', volume: 0.6, customSound: null,
+    goal: 60, restDays: 2, goalDays: {}, bestStreak: 0, completed: 0, togetherMs: 0, unlocked: {},
+    room: null, deviceId: null, friend: null, showFriend: true, sharePhoto: false, faceSmall: null,
+    joint: { min: 600, at: 0 }, jointPaid: null,
   };
 }
 
@@ -54,7 +58,7 @@ const owns = (s, id) => (id === 'foto' ? !!s.face : item(id).price === 0 || s.ow
 
 function buy(s, id) {
   const it = item(id);
-  if (!it || owns(s, id) || s.coins < it.price) return false;
+  if (!it || it.prize || owns(s, id) || s.coins < it.price) return false;
   s.coins -= it.price;
   s.owned.push(id);
   s.worn[it.slot] = id;
@@ -94,6 +98,11 @@ function migrate(s) {
     if (s.face) s.worn.look = 'foto';
     s.v = 2;
   }
+  if (s.v < 3) {
+    // Los días anteriores con una hora o más ya cuentan para la racha.
+    for (const [k, ms] of Object.entries(s.history)) if (ms >= 60 * MIN) s.goalDays[k] = true;
+    s.v = 3;
+  }
   for (const k of Object.keys(BASE)) if (!s.worn[k]) s.worn[k] = BASE[k];
   return s;
 }
@@ -104,6 +113,12 @@ function applySettings(s, patch) {
   const ok = {
     name: (v) => typeof v === 'string' && v.trim() && (s.name = v.trim().slice(0, 18)),
     face: (v) => (v === null || (typeof v === 'string' && v.startsWith('data:image/') && v.length < 2e6)) && ((s.face = v), (s.worn.look = v ? 'foto' : s.worn.look === 'foto' ? BASE.look : s.worn.look)),
+    faceSmall: (v) => (v === null || (typeof v === 'string' && v.startsWith('data:image/') && v.length < 6e4)) && (s.faceSmall = v),
+    sharePhoto: (v) => typeof v === 'boolean' && (s.sharePhoto = v),
+    showFriend: (v) => typeof v === 'boolean' && (s.showFriend = v),
+    goal: (v) => GOALS.includes(v) && (s.goal = v),
+    restDays: (v) => [0, 1, 2, 3].includes(v) && (s.restDays = v),
+    joint: (v) => JOINT_GOALS.includes(v) && (s.joint = { min: v, at: Date.now() }),
     theme: (v) => ['pastel', 'oscuro', 'auto'].includes(v) && (s.theme = v),
     petSize: (v) => [0.8, 1, 1.3].includes(v) && (s.petSize = v),
     bellStudy: (v) => bell(v) && (s.bellStudy = v),
@@ -117,7 +132,8 @@ function applySettings(s, patch) {
 /* Fases: study -> studyDone (suena, espera clic) -> rest -> restDone (suena, espera clic) -> study ...
    Al acabar el último bloque: finished. */
 class Session {
-  constructor(state, program) {
+  /** join: { left, done } para engancharse al bloque que ya lleva la otra persona. */
+  constructor(state, program, join) {
     this.state = state;
     this.program = program;
     this.done = 0;
@@ -125,6 +141,11 @@ class Session {
     this.studiedMs = 0;
     this.paused = false;
     this.start('study');
+    if (join) {
+      this.joined = true;
+      this.done = Math.min(join.done, program.blocks - 1);
+      this.left = Math.min(this.left, Math.max(1000, join.left));
+    }
   }
   start(phase) {
     this.phase = phase;
@@ -144,7 +165,9 @@ class Session {
       this.done++;
       if (this.done >= this.program.blocks) {
         this.phase = 'finished';
-        this.bonus = bonusFor(this.program);
+        // Si te uniste a mitad, el extra es sobre lo que has estudiado tú.
+        this.bonus = this.joined ? Math.round((this.studiedMs / MIN) * 0.2) : bonusFor(this.program);
+        if (this.studiedMs >= 25 * MIN) this.state.completed++;
         this.state.coins += this.bonus;
         this.earned += this.bonus;
       } else this.phase = 'studyDone';
@@ -174,6 +197,7 @@ class Session {
   switchProgram(p) {
     if (!this.canSwitch || p.id === this.program.id) return false;
     this.program = p;
+    this.joined = false;
     this.done = 0;
     return true;
   }

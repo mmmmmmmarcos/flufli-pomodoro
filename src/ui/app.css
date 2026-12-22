@@ -138,3 +138,64 @@ dialog .row { justify-content: flex-end; }
 .item.k-fur svg, .item.k-look svg { height: 90px; width: 104px; }
 .item.k-look svg { overflow: hidden; border-radius: 16px; }
 .item .flufli * { animation: none !important; }
+
+/* Racha y meta */
+#streak { position: absolute; top: 80px; right: 26px; z-index: 1; display: flex; align-items: center; gap: 8px; background: var(--paper); border: 0; border-radius: 20px; padding: 6px 15px 6px 9px; font: 700 19px/1 Grandstander; }
+#streak span { padding-top: 4px; }
+#streak svg { width: 22px; height: 25px; }
+#streak.off svg { filter: grayscale(.75) opacity(.65); }
+#today { font-size: 14px; margin: -5px auto 12px; max-width: 250px; }
+#today i, .track, .joint { display: block; height: 9px; border-radius: 6px; background: var(--paper); overflow: hidden; margin-top: 4px; }
+.themed #today i, .track, .joint { background: var(--pom0); }
+#today b, .track b { display: block; height: 100%; border-radius: 6px; background: var(--go); transition: width .4s; }
+.themed #today { margin-bottom: 9px; }
+.goal { display: grid; grid-template-columns: 1fr auto auto; gap: 8px 18px; align-items: end; background: var(--tint); border-radius: 18px; padding: 14px 18px; margin-bottom: 20px; }
+.goal b { font: 700 23px/1.2 Grandstander; }
+.goal small { display: block; font-size: 13px; color: var(--soft); }
+.goal label { font-size: 13px; font-weight: 600; }
+.goal select { padding: 6px 9px; }
+.goal p { grid-column: 1 / -1; }
+.legend { margin-top: 10px; }
+.legend i { display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: var(--pom); margin-right: 6px; vertical-align: -2px; }
+.legend .no { background: var(--pom2); margin-left: 16px; }
+.dark .day.on:not(.met) em { color: var(--ink); }
+#tabs { gap: 2px; padding-left: 22px; padding-right: 22px; }
+#tabs button { font-size: 16px; padding-left: 10px; padding-right: 10px; }
+#toast { white-space: pre-line; }
+
+/* Logros */
+.ach { display: grid; grid-template-columns: 78px 1fr auto; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 2px solid var(--line); }
+.prize { height: 66px; display: grid; place-items: center; background: var(--tint); border-radius: 16px; overflow: hidden; }
+.prize svg { height: 58px; width: 74px; }
+.prize svg.scene { height: 66px; width: 78px; }
+.ach:not(.got) .prize { filter: grayscale(.7) opacity(.7); }
+.ach strong { font: 700 17px/1.25 Grandstander; }
+.ach p, .ach small { font-size: 14px; color: var(--soft); }
+.ach .track { margin: 6px 0 2px; }
+.ach .won { font-weight: 700; font-size: 14px; max-width: 110px; text-align: right; }
+.coin.big { width: 46px; height: 46px; display: grid; place-items: center; font: 700 18px/1 Grandstander; color: var(--coin-ink); padding-top: 3px; }
+.prize .flufli * { animation: none !important; }
+
+/* Juntos */
+#panel .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+#panel h3 { font-size: 18px; margin-bottom: 4px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin: 22px 0; }
+.pair button { margin-top: 12px; }
+.pair label { margin-top: 8px; }
+.code { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; user-select: text; }
+.code span { font-weight: 700; background: var(--tint); border-radius: 12px; padding: 9px 13px; }
+.duo { position: relative; height: 230px; border-radius: 22px; overflow: hidden; display: flex; justify-content: center; gap: 26px; align-items: flex-end; padding-bottom: 12px; }
+.duo .scene { position: absolute; inset: 0; }
+.dark .duo .scene { filter: brightness(.72); }
+.duo figure { position: relative; margin: 0; width: 145px; text-align: center; }
+.duo figcaption { display: inline-block; background: var(--paper); border-radius: 12px; padding: 2px 12px; font-weight: 700; margin-top: 4px; }
+.duo .away svg { filter: grayscale(.6) opacity(.75); }
+.says { font-weight: 700; font-size: 17px; margin: 12px 0 10px; }
+.joint { display: flex; height: 18px; border-radius: 10px; margin: 0 0 8px; }
+.joint b { background: var(--go); }
+.joint .you { background: var(--pom); }
+.inline { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; font-weight: 600; }
+.inline select { width: auto; margin: 0; }
+.check { display: flex; align-items: center; gap: 9px; }
+.check input { width: 19px; height: 19px; accent-color: var(--pom); }
+.warn { color: var(--ink); font-weight: 600; margin-bottom: 8px; }

@@ -13,6 +13,12 @@ contextBridge.exposeInMainWorld('flufli', {
   resetPet: () => ipcRenderer.send('resetPet'),
   checkUpdate: () => ipcRenderer.send('checkUpdate'),
   installUpdate: () => ipcRenderer.send('installUpdate'),
+  startWith: () => ipcRenderer.send('startWith'),
+  createRoom: () => ipcRenderer.send('createRoom'),
+  joinRoom: (code) => ipcRenderer.invoke('joinRoom', code),
+  leaveRoom: () => ipcRenderer.send('leaveRoom'),
+  copyCode: () => ipcRenderer.send('copyCode'),
+  cheer: () => ipcRenderer.invoke('cheer'),
   start: () => ipcRenderer.send('start'),
   hide: () => ipcRenderer.send('hide'),
   pause: () => ipcRenderer.send('pause'),
@@ -24,4 +30,5 @@ contextBridge.exposeInMainWorld('flufli', {
   petHover: (over) => ipcRenderer.send('petHover', over),
   onState: on('state'), onSession: on('session'), onRing: on('ring'), onHush: on('hush'),
   onReact: on('react'), onSummary: on('summary'), onUpdate: on('update'),
+  onFriend: on('friend'), onNotice: on('notice'),
 });

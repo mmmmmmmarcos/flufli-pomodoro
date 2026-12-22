@@ -1,7 +1,8 @@
 // Todo lo que hay en la tienda. price 0 = gratis desde el principio.
 // slot: cada hueco admite una sola cosa. fur, look y bg nunca se quedan vacíos.
 const BASE = { fur: 'lila', look: 'clasica', bg: 'habitacion' };
-const group = (slot, rows) => rows.map(([id, name, price]) => ({ id, slot, name, price }));
+// Sin precio y con prize: no se vende, se gana con ese logro (ver progress.js).
+const group = (slot, rows) => rows.map(([id, name, price, prize]) => (prize ? { id, slot, name, prize } : { id, slot, name, price }));
 const ITEMS = [
   ...group('bg', [
     ['habitacion', 'Habitación', 0], ['liso-rosa', 'Rosa', 0], ['liso-cielo', 'Cielo', 0], ['liso-lila', 'Lila', 0],
@@ -10,6 +11,7 @@ const ITEMS = [
     ['atardecer', 'Atardecer en la playa', 250], ['cerezos', 'Cerezos en flor', 300],
     ['taller', 'Taller de Papá Noel', 350], ['biblioteca', 'Biblioteca antigua', 350], ['bosque', 'Bosque de hadas', 350],
     ['espacio', 'Paseo lunar', 350], ['oceano', 'Fondo del mar', 350], ['pasteleria', 'Pastelería', 350],
+    ['picnic', 'Picnic para dos', null, 'juntos10'],
   ]),
   ...group('look', [
     ['foto', 'Tu foto', 0], ['clasica', 'Clásica', 0], ['sonrisa', 'Sonriente', 0], ['timida', 'Tímida', 0], ['somnolienta', 'Somnolienta', 0],
@@ -22,17 +24,20 @@ const ITEMS = [
     ['nube', 'Nube', 0], ['medianoche', 'Medianoche', 0],
     ['pelo-elfo', 'Pelo de elfo', 220], ['pelo-buho', 'Plumón de búho', 220], ['pelo-musgo', 'Musgo con setas', 220],
     ['pelo-galaxia', 'Galaxia', 220], ['pelo-marea', 'Marea', 220], ['pelo-algodon', 'Algodón de azúcar', 220],
+    ['pelo-dorado', 'Pelo dorado', null, 'racha30'],
   ]),
   ...group('head', [
     ['flor', 'Margarita', 40], ['gorrolana', 'Gorro de lana', 90], ['navidad', 'Gorro de Navidad', 120], ['dormir', 'Gorro de dormir', 150],
     ['gorro-elfo', 'Gorro de elfo', 160], ['boina', 'Boina', 160], ['corona-flores', 'Corona de flores', 160],
     ['antenas', 'Antenas', 160], ['tiara-mar', 'Tiara de caracola', 160], ['cupcake', 'Gorro magdalena', 160],
     ['birrete', 'Birrete', 300], ['chistera', 'Chistera', 450], ['corona', 'Corona', 1000],
+    ['cinta', 'Cinta de campeón', null, 'racha7'], ['gorro-mago', 'Gorro de mago', null, 'cincuenta'], ['aureola', 'Aureola', null, 'cien'],
   ]),
   ...group('eyes', [['redondas', 'Gafas redondas', 80], ['buceo', 'Gafas de buceo', 150], ['corazones', 'Gafas de corazones', 220]]),
   ...group('neck', [
     ['pajarita', 'Pajarita', 60], ['bufanda', 'Bufanda', 110], ['cuello-elfo', 'Cuello de elfo', 150], ['corbata', 'Corbata de cuadros', 150],
     ['babero', 'Babero de galleta', 150], ['cascabel', 'Cascabel', 180],
+    ['collar-corazon', 'Collar de corazón', null, 'juntos1'], ['medalla', 'Medalla de oro', null, 'programa25'],
   ]),
   ...group('back', [['alas', 'Alas de hada', 150], ['cohete', 'Mochila cohete', 150], ['capa', 'Capa', 200]]),
 ];
