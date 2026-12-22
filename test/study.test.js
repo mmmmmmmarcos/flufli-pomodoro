@@ -43,6 +43,7 @@ test('enlaces', () => {
 });
 test('regalos', () => {
   assert.equal(g.price('chistera', []), 450); assert.equal(g.price('chistera', ['chistera']), null); assert.equal(g.price('set-navidad', []), 850); assert.equal(g.price('set-navidad', ['taller']), 553);
+  assert.equal(g.price('ramo', [], 6), null); assert.equal(g.price('set-amor', [], 6), null); assert.equal(g.price('ramo', [], 7), 150);
   for (const bad of ['gorro-mago', 'lila', 'foto', 'x']) { assert.equal(g.valid(bad), false); assert.equal(n.clean({ gift: bad }), null); }
   assert.equal(n.clean({ gift: 'corona' }).gift, 'corona');
   const s = c.defaults(); s.owned = ['taller']; assert.equal(g.accept(s, 'set-navidad'), 350); assert.equal(s.coins, 350); assert.equal(s.owned.length, 5);

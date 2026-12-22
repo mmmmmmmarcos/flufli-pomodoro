@@ -21,6 +21,7 @@ jobs:
       - run: npm run test:juntos
       - run: npm run test:descanso
       - run: npm run test:estudio
+      - run: npm run test:extras
       - run: npm run test:red
       - run: npm run dist
       - name: El instalador instala

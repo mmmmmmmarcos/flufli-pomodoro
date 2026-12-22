@@ -17,9 +17,9 @@ const Editor = (() => {
   }
   /** Lo que se le puede regalar, con lo que cuesta según lo que ya tiene. */
   function options() {
-    const theirs = link.friend.owned, view = (x, items, set, price) => ({ id: x.id, name: x.name, items, set, price });
-    const sets = data.sets.map((x) => { const left = x.items.filter((i) => !theirs.includes(i)); return left.length ? view(x, x.items.map(itemById), true, Math.round(left.reduce((n, i) => n + itemById(i).price, 0) * 0.85)) : null; }).filter(Boolean);
-    return [...sets, ...data.items.filter((i) => i.price > 0 && !theirs.includes(i.id)).map((i) => view(i, [i], false, i.price)).sort((a, b) => a.price - b.price)];
+    const theirs = link.friend.owned, knows = (i) => (i.since || 0) <= link.friend.level, view = (x, items, set, price) => ({ id: x.id, name: x.name, items, set, price });
+    const sets = data.sets.filter((x) => x.items.every((i) => knows(itemById(i)))).map((x) => { const left = x.items.filter((i) => !theirs.includes(i)); return left.length ? view(x, x.items.map(itemById), true, Math.round(left.reduce((n, i) => n + itemById(i).price, 0) * 0.85)) : null; }).filter(Boolean);
+    return [...sets, ...data.items.filter((i) => i.price > 0 && knows(i) && !theirs.includes(i.id)).map((i) => view(i, [i], false, i.price)).sort((a, b) => a.price - b.price)];
   }
   let shown = [];
   function pickGift() {

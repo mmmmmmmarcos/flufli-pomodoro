@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, clipboard, net, ipcMain, screen, powerMonitor, nativeTheme } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, dialog, net, ipcMain, screen, powerMonitor, nativeTheme } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const core = require('./core');
@@ -10,10 +10,14 @@ const together = require('./together');
 const notes = require('./notes');
 const gifts = require('./gifts');
 const study = require('./study');
+const tasks = require('./tasks');
+const backup = require('./backup');
+const { LEVEL } = require('./catalog');
 
 if (process.env.FLUFLI_DATA) app.setPath('userData', process.env.FLUFLI_DATA);
 const SPEED = app.isPackaged ? 1 : Number(process.env.FLUFLI_SPEED) || 1; // solo para probar rápido
 const BASE = { w: 250, h: 356, friend: 140 };
+const AMBIENTS = { no: 'Ninguno', auto: 'A juego con el fondo', lluvia: 'Lluvia', chimenea: 'Chimenea', bosque: 'Bosque', olas: 'Olas', noche: 'Noche de verano', marron: 'Ruido suave' };
 const BROKERS = !app.isPackaged && process.env.FLUFLI_BROKERS ? process.env.FLUFLI_BROKERS.split(',') : undefined;
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const ui = (f) => path.join(__dirname, 'ui', f);
@@ -75,10 +79,56 @@ async function studyAction(_e, what, arg) {
   if (what === 'addExam') out = study.addExam(state, arg);
   if (what === 'removeExam') study.removeExam(state, arg);
   if (what === 'import') out = Array.isArray(arg) ? arg.slice(0, 200).filter((e) => study.addExam(state, e)).length : 0;
+  if (what === 'addTask') out = tasks.add(state, arg);
+  if (what === 'toggleTask') out = tasks.toggle(state, arg, study.dayKey(new Date()));
+  if (what === 'removeTask') tasks.remove(state, arg);
   if (what === 'forgetUrl') state.icsUrl = null;
   changed();
   pushSession();
   return out;
+}
+/* ---------- Copias ---------- */
+const COPY = [{ name: 'Copia de Flufli', extensions: ['flufli'] }];
+async function backupAction(_e, what) {
+  if (session) return 'busy';
+  if (what === 'save') {
+    const file = process.env.FLUFLI_COPY && !app.isPackaged ? process.env.FLUFLI_COPY
+      : (await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), `Flufli ${study.dayKey(new Date())}.flufli`), filters: COPY })).filePath;
+    if (!file) return null;
+    let sound = null;
+    try { sound = state.customSound ? fs.readFileSync(store.soundFile, 'utf8') : null; } catch {}
+    try { fs.writeFileSync(file, backup.pack(state, box, sound)); return 'saved'; } catch (e) { console.error('Copia:', e.message); return 'error'; }
+  }
+  const file = process.env.FLUFLI_COPY && !app.isPackaged ? process.env.FLUFLI_COPY
+    : ((await dialog.showOpenDialog(win, { filters: COPY, properties: ['openFile'] })).filePaths || [])[0];
+  if (!file) return null;
+  let d = null;
+  try { if (fs.statSync(file).size < 6e7) d = backup.unpack(fs.readFileSync(file, 'utf8')); } catch (e) { console.error('Copia:', e.message); }
+  if (!d) return 'bad';
+  const ask = app.isPackaged || !process.env.FLUFLI_COPY
+    ? await dialog.showMessageBox(win, { type: 'question', buttons: ['Cancelar', 'Recuperar'], defaultId: 0, cancelId: 0, title: 'Recuperar copia', message: `¿Cambiar tus datos por los de esta copia?`, detail: `La copia tiene ${d.state.coins} monedas y ${Object.keys(d.state.history).length} días de estudio. Los datos de ahora se guardan aparte, por si te arrepientes.` })
+    : { response: 1 };
+  if (ask.response !== 1) return null;
+  // Antes de nada, una copia de lo que hay ahora.
+  try {
+    const dir = path.join(app.getPath('userData'), 'copias');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `antes-de-recuperar-${Date.now()}.flufli`), backup.pack(state, box, null));
+    if (d.sound) fs.writeFileSync(store.soundFile, d.sound);
+  } catch (e) { console.error('Copia:', e.message); return 'error'; }
+  if (link) link.stop();
+  link = null;
+  for (const k of Object.keys(state)) delete state[k];
+  Object.assign(state, d.state);
+  box = d.notes;
+  store.saveNotes(box);
+  lastCoins = state.coins;
+  openRoom();
+  changed();
+  shownNotes = '';
+  pushNotes();
+  pushFriend(true);
+  return 'restored';
 }
 /** Una vez al día, al empezar, recuerda el examen más cercano si quedan dos semanas o menos. */
 function tellExam() {
@@ -110,7 +160,7 @@ function myStatus() {
     endsAt: session && !session.waiting ? Date.now() + session.left : 0, done: session ? session.done : 0,
     program: p && { name: p.name, study: p.study, rest: p.rest, blocks: p.blocks },
     week: { key: progress.weekKey(now), min: progress.weekMinutes(state, now) }, joint: state.joint,
-    notes: true, owned: state.owned, ...notes.acks(box),
+    notes: true, level: LEVEL, owned: state.owned, ...notes.acks(box),
   };
 }
 const friendOnline = () => !!state.room && together.isOnline(state.friend);
@@ -323,6 +373,7 @@ function petMenu(onlyPrograms) {
     ...(friendOnline() ? [{ label: `Mandar ánimos a ${state.friend.name}`, click: cheer }] : []),
     ...(state.friend && state.friend.notes ? [{ label: `Escribir una nota a ${state.friend.name}`, click: () => { showWindow(); send(win, 'compose'); } }] : []),
     ...(state.subjects.some((x) => !x.hidden) ? [{ label: 'Asignatura', submenu: [{ id: null, name: 'Ninguna en concreto' }, ...state.subjects.filter((x) => !x.hidden)].map((x) => ({ label: x.name, type: 'radio', checked: x.id === state.subjectId, click: () => { state.subjectId = x.id; changed(); pushSession(); } })) }] : []),
+    { label: 'Sonido de ambiente', submenu: Object.entries(AMBIENTS).map(([k, t]) => ({ label: t, type: 'radio', checked: k === state.ambient, click: () => { core.applySettings(state, { ambient: k }); changed(); } })) },
     { label: 'Abrir la ventana', click: showWindow },
     { type: 'separator' },
     { label: 'Terminar la sesión', click: finish },
@@ -402,7 +453,7 @@ function wire() {
   ipcMain.handle('sendNote', (_e, raw) => {
     if (!link || !state.friend) return 'no';
     if (box.out.filter((n) => n.status === 'sent').length >= notes.SLOTS) return 'full';
-    const cost = raw && raw.gift ? gifts.price(raw.gift, state.friend.owned) : 0;
+    const cost = raw && raw.gift ? gifts.price(raw.gift, state.friend.owned, state.friend.level) : 0;
     if (cost === null || cost > state.coins) return 'poor';
     const n = notes.write(box, raw);
     if (!n) return 'no';
@@ -424,6 +475,7 @@ function wire() {
   });
   on('wearGift', (ts) => { const n = box.in.find((x) => x.ts === ts && x.read && x.gift); if (n) { gifts.wear(state, n.gift); changed(); } });
   ipcMain.handle('study', studyAction);
+  ipcMain.handle('backup', backupAction);
   on('deleteNote', (ts) => { box.in = box.in.filter((x) => x.ts !== ts); store.saveNotes(box); pushNotes(); });
   on('hide', () => win && win.hide());
   on('pause', togglePause);
@@ -472,9 +524,11 @@ else {
   app.setAppUserModelId('app.flufli.pomodoro');
   app.on('second-instance', showWindow);
   app.whenReady().then(() => {
+    backup.daily(app.getPath('userData'), study.dayKey(new Date()));
     store = openStore(app.getPath('userData'));
     state = store.state;
     box = store.readNotes(notes.empty());
+    tasks.tidyUp(state, study.dayKey(new Date()));
     lastCoins = state.coins;
     refreshTheme();
     updates = startUpdates({ app, onChange: (s) => send(win, 'update', s) });
@@ -487,7 +541,7 @@ else {
     setInterval(() => pushFriend(), 5000);
     setInterval(loop, 200);
     let today = study.dayKey(new Date());
-    setInterval(() => { const was = dark, k = study.dayKey(new Date()), next = k !== today; today = k; refreshTheme(); if (was !== dark || next) both('state', publicState()); }, 30000);
+    setInterval(() => { const was = dark, k = study.dayKey(new Date()), next = k !== today; today = k; if (next) tasks.tidyUp(state, k); refreshTheme(); if (was !== dark || next) both('state', publicState()); }, 30000);
     powerMonitor.on('suspend', () => {
       if (session && !session.waiting && !session.paused) togglePause();
     });

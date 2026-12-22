@@ -86,3 +86,12 @@ html, body { background: transparent; overflow: hidden; height: 100%; }
 [data-do=lee] #pet .p1 { transform: translate(-17px, 24px); }
 [data-do=lee] #pet .page { animation: page 7s ease-in-out infinite; }
 @keyframes page { 0%, 84% { transform: none; opacity: 0; } 86% { transform: none; opacity: 1; } 97% { transform: scaleX(-1); opacity: 1; } 100% { transform: scaleX(-1); opacity: 0; } }
+
+/* Tarea en curso */
+#task { order: -1; display: flex; align-items: center; gap: 8px; max-width: 232px; background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 5px 12px 5px 8px; margin-bottom: 7px; font: 600 13px/1.25 'Nunito Sans'; color: var(--ink); cursor: pointer; text-align: left; }
+#task[hidden], #notice:not(:empty) ~ #task { display: none; }
+#task i { flex: none; width: 17px; height: 17px; border: 2.5px solid var(--pom); border-radius: 6px; }
+#task span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#task:hover { border-color: var(--pom); }
+#task.done i { background: var(--pom); }
+#task.done span { text-decoration: line-through; color: var(--soft); }

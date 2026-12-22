@@ -3,8 +3,11 @@ const esc = clean;
 let data, state, link = { linked: false }, mail = { in: [], out: [], canOpen: true }, update = null, session = null, tab = 'programas', trying = null, month = new Date(), drawn;
 const TABS = { programas: 'Programas', calendario: 'Calendario', tienda: 'Tienda', logros: 'Logros', juntos: 'Juntos', ajustes: 'Ajustes' };
 const KINDS = { sets: 'Conjuntos', bg: 'Fondos', look: 'Caras', fur: 'Pelo', head: 'Cabeza', eyes: 'Gafas', neck: 'Cuello', back: 'Espalda' };
-let kind = 'sets', cal = 'mes', picked = null, found = [];
-const CALS = { mes: 'Mes', examenes: 'Exámenes', asignaturas: 'Asignaturas' };
+let hearing = false, kind = 'sets', cal = 'mes', picked = null, found = [];
+/** Color fijo de cada asignatura, por orden de creación. A partir de la novena no hay color propio. */
+const tone = (x) => { const i = state.subjects.indexOf(x); return i < 8 ? `var(--s${i})` : 'var(--s-other)'; };
+let weekBack = 0;
+const CALS = { mes: 'Mes', semana: 'Semana', examenes: 'Exámenes', asignaturas: 'Asignaturas' };
 const itemById = (id) => data.items.find((i) => i.id === id);
 const owns = (id) => (id === 'foto' ? !!state.face : itemById(id).price === 0 || state.owned.includes(id));
 const outfit = (set) => Object.fromEntries(set.items.map((id) => [itemById(id).slot, id]));
@@ -86,7 +89,7 @@ $('actions').addEventListener('click', async (e) => {
     trying = null;
     toast((await (it.items ? flufli.useSet : flufli.buy)(it.id)) ? `${it.name} ya es de ${state.name}` : 'No tienes monedas suficientes');
     render();
-  } else if (what) { Sound.stop(); flufli[what](); }
+  } else if (what) { Sound.stop(); if (hearing) hear(false); flufli[what](); }
 });
 
 /* ---------- Pestañas ---------- */
@@ -94,7 +97,7 @@ const views = {
   programas() {
     const list = state.subjects.filter((x) => !x.hidden);
     return `<div class="subjects" role="group" aria-label="Qué vas a estudiar"><span>Estudiar</span>
-      <button data-subject="" aria-pressed="${!state.subjectId}">Lo que toque</button>${list.map((x) => `<button data-subject="${x.id}" aria-pressed="${state.subjectId === x.id}" style="--c:${x.color}"><i></i>${esc(x.name)}</button>`).join('')}
+      <button data-subject="" aria-pressed="${!state.subjectId}">Lo que toque</button>${list.map((x) => `<button data-subject="${x.id}" aria-pressed="${state.subjectId === x.id}" style="--c:${tone(x)}"><i></i>${esc(x.name)}</button>`).join('')}
       <button class="more" data-calview="asignaturas">${list.length ? 'Editar' : 'Añadir asignaturas'}</button></div>
     <div role="radiogroup" aria-label="Programa">${programs().map((p) => {
       const bar = Array.from({ length: p.blocks }, (_, i) => `<i style="flex:${p.study}"></i>${i < p.blocks - 1 ? `<i class="r" style="flex:${p.rest}"></i>` : ''}`).join('');
@@ -104,6 +107,10 @@ const views = {
         <small><span class="coin s"></span>${p.study * p.blocks} + ${Math.round(p.study * p.blocks * 0.2)} al completarlo</small>
         <span class="bar">${bar}</span></button>${p.id.startsWith('mio-') ? `<button class="x" style="bottom:auto;top:36px;right:190px" data-del="${esc(p.id)}" aria-label="Borrar ${esc(p.name)}">Borrar</button>` : ''}</div>`;
     }).join('')}</div>
+    <h2>Qué quieres hacer hoy</h2>
+    ${state.tasks.map((t) => `<div class="task${t.done ? ' done' : ''}"><label class="check"><input type="checkbox" data-task="${t.id}"${t.done ? ' checked' : ''}> <span>${esc(t.text)}</span></label><button class="x" data-deltask="${t.id}" aria-label="Quitar ${esc(t.text)}">Quitar</button></div>`).join('')}
+    <form id="taskForm"><input type="text" name="text" maxlength="60" placeholder="Repasar el tema 3" aria-label="Nueva tarea" required><button class="plain">Añadir</button></form>
+    <p class="hint">Mientras estudias, ${esc(state.name)} te enseña la siguiente. Haz clic en ella para tacharla.</p>
     <h2>Crear un programa</h2>
     <form id="newProg">
       <label class="f">Nombre<input type="text" name="name" maxlength="24" placeholder="Tardes de mates"></label>
@@ -117,11 +124,39 @@ const views = {
     const tabs = `<div class="chips" role="group" aria-label="Vistas del calendario">${Object.entries(CALS).map(([k, t]) => `<button data-calview="${k}" aria-pressed="${k === cal}">${t}</button>`).join('')}</div>`;
     return tabs + views['cal_' + cal]();
   },
+  cal_semana() {
+    const now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) - weekBack * 7);
+    const day = (i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), min = (h, k) => Math.floor(((h || {})[k] || 0) / 60000);
+    const days = Array.from({ length: 7 }, (_, i) => { const d = day(i), k = key(d); return { d, k, total: min(state.history, k) }; });
+    const total = days.reduce((n, x) => n + x.total, 0), before = Array.from({ length: 7 }, (_, i) => min(state.history, key(day(i - 7)))).reduce((a, b) => a + b, 0);
+    // Una serie por asignatura con horas esta semana; las que no tienen color propio van juntas.
+    const own = state.subjects.filter((x, i) => i < 8 && days.some((y) => min(state.bySubject[x.id], y.k)));
+    const extra = state.subjects.slice(8);
+    const series = [...own.map((x) => ({ name: x.name, color: tone(x), at: (k) => min(state.bySubject[x.id], k) })), { name: 'Otras', color: 'var(--s-other)', at: (k) => extra.reduce((n, x) => n + min(state.bySubject[x.id], k), 0) }];
+    const subjects = [...series], named = (k) => subjects.reduce((n, x) => n + x.at(k), 0);
+    series.push({ name: own.length ? 'Sin asignatura' : 'Estudio', color: own.length ? 'var(--s-none)' : 'var(--pom)', at: (k) => Math.max(0, min(state.history, k) - named(k)) });
+    const shown = series.map((x) => ({ ...x, sum: days.reduce((n, y) => n + x.at(y.k), 0) })).filter((x) => x.sum);
+    const peak = Math.max(state.goal, ...days.map((x) => x.total)), step = [15, 30, 60, 120, 180, 240, 360].find((x) => peak / x <= 4) || 480, top = Math.ceil(peak / step) * step, y = (m) => (m / top) * 100;
+    const short = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) : ''}`);
+    const diff = total - before, past = weekBack ? 'la anterior' : 'la semana pasada';
+    const line = !before ? '' : diff === 0 ? `Lo mismo que ${past}` : `${short(Math.abs(diff))} ${diff > 0 ? 'más' : 'menos'} que ${past}${weekBack ? '' : ' completa'}`;
+    const name = (d, o) => d.toLocaleDateString('es', o), met = days.filter((x) => state.goalDays[x.k]).length;
+    return `<div class="calhead"><button class="plain" data-week="1">Anterior</button><h2>${weekBack ? `${name(days[0].d, { day: 'numeric', month: 'short' })} a ${name(days[6].d, { day: 'numeric', month: 'short' })}` : 'Esta semana'}</h2><button class="plain" data-week="-1"${weekBack ? '' : ' disabled style="visibility:hidden"'}>Siguiente</button></div>
+      <div class="totals"><div>Total<b>${short(total)}</b>${line ? `<small>${line}</small>` : ''}</div><div>Días con meta<b>${met} de 7</b></div></div>
+      ${total ? `<div class="week" role="img" aria-label="Minutos de estudio por día. Los datos están en la tabla de abajo.">
+        ${Array.from({ length: Math.round(top / step) + 1 }, (_, i) => `<i class="grid" style="bottom:${y(i * step)}%"><span>${i ? short(i * step) : '0'}</span></i>`).join('')}
+        <i class="goalline" style="bottom:${y(state.goal)}%"><span>Meta</span></i>
+        <div class="cols">${days.map((x) => { const parts = shown.map((z) => [z, z.at(x.k)]).filter(([, v]) => v); const tip = `<b>${name(x.d, { weekday: 'long', day: 'numeric' })}: ${short(x.total)}</b>${parts.length > 1 || own.length ? parts.map(([z, v]) => `<span><i style="background:${z.color}"></i>${esc(z.name)} ${short(v)}</span>`).join('') : ''}`;
+          return `<div class="col" tabindex="0" aria-label="${name(x.d, { weekday: 'long' })}: ${short(x.total)}">${x.total ? `<div class="stack" style="height:${y(x.total)}%">${parts.reverse().map(([z, v]) => `<i style="flex:${v};background:${z.color}"></i>`).join('')}</div>` : ''}<div class="tip${days.indexOf(x) > 4 ? ' l' : ''}">${tip}</div></div>`; }).join('')}</div></div>
+      <div class="names">${days.map((x) => `<span${x.k === key(now) ? ' class="now"' : ''}>${name(x.d, { weekday: 'short' })}</span>`).join('')}</div>
+      ${shown.length > 1 || own.length ? `<div class="keys">${shown.map((x) => `<span><i style="background:${x.color}"></i>${esc(x.name)} <b>${short(x.sum)}</b></span>`).join('')}</div>` : ''}
+      <details><summary>Ver como tabla</summary><table><thead><tr><th>Día</th>${shown.map((x) => `<th>${esc(x.name)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${days.map((x) => `<tr><th>${name(x.d, { weekday: 'long' })}</th>${shown.map((z) => `<td>${z.at(x.k) ? short(z.at(x.k)) : '–'}</td>`).join('')}<td>${x.total ? short(x.total) : '–'}</td></tr>`).join('')}</tbody></table></details>` : `<p class="hint">${weekBack ? 'No hay horas guardadas de esa semana.' : 'Aún no has estudiado esta semana. Cuando lo hagas, aquí verás las horas de cada día.'}</p>`}`;
+  },
   cal_examenes() {
     const list = state.upcoming, sub = (id) => state.subjects.find((x) => x.id === id);
     const month30 = (id) => { const b = state.bySubject[id] || {}, from = new Date(); from.setDate(from.getDate() - 30); return Object.entries(b).filter(([k]) => k >= key(from)).reduce((n, [, ms]) => n + ms, 0); };
     return `${list.length ? list.map((e) => { const x = sub(e.subjectId); return `<div class="exam${e.days <= 3 ? ' soon' : ''}"><div class="left"><b>${e.days === 0 ? 'Hoy' : e.days}</b>${e.days ? (e.days === 1 ? 'día' : 'días') : ''}</div>
-        <div><strong>${esc(e.title)}</strong><small>${new Date(e.date + 'T12:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}${e.time ? `, ${e.time}` : ''}</small>${x ? `<small><i class="c" style="background:${x.color}"></i>${esc(x.name)}: ${hours(month30(x.id))} en los últimos 30 días</small>` : ''}</div>
+        <div><strong>${esc(e.title)}</strong><small>${new Date(e.date + 'T12:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}${e.time ? `, ${e.time}` : ''}</small>${x ? `<small><i class="c" style="background:${tone(x)}"></i>${esc(x.name)}: ${hours(month30(x.id))} en los últimos 30 días</small>` : ''}</div>
         <button class="x" data-delexam="${e.id}" aria-label="Borrar ${esc(e.title)}">Borrar</button></div>`; }).join('') : '<p class="hint">No hay exámenes a la vista. Añádelos a mano o importa tu calendario.</p>'}
       <h2>Añadir un examen</h2>
       <form id="examForm"><label class="f">Examen<input type="text" name="title" maxlength="60" placeholder="Parcial de Redes" required></label><label class="f">Día<input type="date" name="date" min="${key(new Date())}" required></label><label class="f">Hora<input type="time" name="time"></label>
@@ -136,8 +171,8 @@ const views = {
     const list = state.subjects.filter((x) => !x.hidden), pre = key(new Date()).slice(0, 7);
     const sum = (id, m) => Object.entries(state.bySubject[id] || {}).filter(([k]) => !m || k.startsWith(m)).reduce((n, [, ms]) => n + ms, 0);
     const max = Math.max(1, ...list.map((x) => sum(x.id, pre)));
-    return `${list.length ? list.map((x) => `<div class="subj"><i class="c" style="background:${x.color}"></i><input type="text" data-subj="${x.id}" maxlength="28" value="${esc(x.name)}" aria-label="Nombre de la asignatura"><button class="x" data-delsubj="${x.id}" aria-label="Quitar ${esc(x.name)}">Quitar</button>
-        <div class="track"><b style="width:${(sum(x.id, pre) / max) * 100}%;background:${x.color}"></b></div><small>${hours(sum(x.id, pre))} este mes, ${hours(sum(x.id))} en total</small></div>`).join('') : '<p class="hint">Añade tus asignaturas y elige una antes de empezar. Aquí verás las horas de cada una.</p>'}
+    return `${list.length ? list.map((x) => `<div class="subj"><i class="c" style="background:${tone(x)}"></i><input type="text" data-subj="${x.id}" maxlength="28" value="${esc(x.name)}" aria-label="Nombre de la asignatura"><button class="x" data-delsubj="${x.id}" aria-label="Quitar ${esc(x.name)}">Quitar</button>
+        <div class="track"><b style="width:${(sum(x.id, pre) / max) * 100}%;background:${tone(x)}"></b></div><small>${hours(sum(x.id, pre))} este mes, ${hours(sum(x.id))} en total</small></div>`).join('') : '<p class="hint">Añade tus asignaturas y elige una antes de empezar. Aquí verás las horas de cada una.</p>'}
       <form id="subjForm"><label class="f">Nueva asignatura<input type="text" name="name" maxlength="28" placeholder="Redes" required></label><button class="plain">Añadir</button></form>
       ${list.length ? '<p class="hint">Si quitas una asignatura, sus horas siguen contando en el total.</p>' : ''}`;
   },
@@ -239,8 +274,13 @@ const views = {
       <div class="set"><span>Al acabar el descanso</span>${bell('bellRest')}</div>
       <div class="set"><span>Tu sonido</span><div class="row"><button class="plain" data-pick="sound">${state.customSound ? 'Cambiar archivo' : 'Elegir archivo'}</button></div><p class="hint">Un audio de hasta 20 MB. Al añadirlo aparece en las dos listas de arriba.</p></div>
       <div class="set"><span>Volumen</span><input type="range" id="volume" min="0" max="1" step="0.05" value="${state.volume}" aria-label="Volumen"></div>
+      <h2>Sonido de ambiente</h2>
+      <div class="set"><span>Mientras estudias</span><div class="row"><select data-ambient aria-label="Sonido de ambiente">${Object.entries(AMBIENTS).map(([k, t]) => `<option value="${k}"${state.ambient === k ? ' selected' : ''}>${t}</option>`).join('')}</select><button class="plain" data-hear${state.ambient === 'no' ? ' disabled' : ''}>${hearing ? 'Parar' : 'Escuchar'}</button></div><p class="hint">Se para solo en los descansos y en las pausas.</p></div>
+      <div class="set"><span>Volumen</span><input type="range" id="ambVol" min="0.05" max="1" step="0.05" value="${state.ambientVolume}" aria-label="Volumen del ambiente"></div>
       <h2>Aspecto</h2>
       <div class="set"><span>Tema</span><div class="row">${seg('theme', [['pastel', 'Pastel'], ['oscuro', 'Oscuro'], ['auto', 'Según la hora']])}</div>${state.theme === 'auto' ? `<p class="hint">Hoy se pone oscuro a las ${hhmm(state.sunset)} y vuelve a pastel al amanecer.</p>` : ''}</div>
+      <h2>Tus datos</h2>
+      <div class="set"><span>Copia</span><div class="row"><button class="plain" data-backup="save"${session ? ' disabled' : ''}>Guardar copia</button><button class="plain" data-backup="load"${session ? ' disabled' : ''}>Recuperar copia</button></div><p class="hint">Sirve para pasar a otro ordenador tus monedas, horas, asignaturas, notas y mascota. Guárdala en un sitio privado: incluye tu foto y el código de Juntos. Además, cada día se guarda una copia automática en este ordenador.</p></div>
       <h2>Versión</h2>
       <div class="set"><span>${esc(data.version)}</span><div class="row"><button class="plain" data-check${update && ['checking', 'downloading', 'ready'].includes(update.state) ? ' disabled' : ''}>Buscar actualizaciones</button></div><p class="hint">${updateText()}</p></div>`;
   },
@@ -249,7 +289,7 @@ function dayDetail(k) {
   const ms = state.history[k] || 0, per = state.subjects.map((x) => [x, (state.bySubject[x.id] || {})[k] || 0]).filter(([, v]) => v >= 60000).sort((a, b) => b[1] - a[1]);
   const rest = ms - per.reduce((n, [, v]) => n + v, 0), exams = state.exams.filter((e) => e.date === k);
   return `<div class="detail"><strong>${new Date(k + 'T12:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</strong>${exams.map((e) => `<p>Examen: ${esc(e.title)}${e.time ? `, ${e.time}` : ''}</p>`).join('')}
-    <p>${ms >= 60000 ? `${hours(ms)} de estudio` : 'Sin estudio'}${per.length ? ': ' + per.map(([x, v]) => `<i class="c" style="background:${x.color}"></i>${esc(x.name)} ${hours(v)}`).join(', ') + (rest >= 60000 ? `, sin asignatura ${hours(rest)}` : '') : ''}</p></div>`;
+    <p>${ms >= 60000 ? `${hours(ms)} de estudio` : 'Sin estudio'}${per.length ? ': ' + per.map(([x, v]) => `<i class="c" style="background:${tone(x)}"></i>${esc(x.name)} ${hours(v)}`).join(', ') + (rest >= 60000 ? `, sin asignatura ${hours(rest)}` : '') : ''}</p></div>`;
 }
 /* Importar calendario */
 function showIcs(events) {
@@ -322,7 +362,7 @@ function render(force) {
   const typing = $('panel').contains(document.activeElement) && document.activeElement.matches('input[type=text], input[type=number], input[type=range], input[type=date], input[type=time], select');
   if (force || (html !== $('panel').dataset.html && !typing)) {
     const active = document.activeElement, sel = active && $('panel').contains(active) &&
-      ['tab', 'item', 'kind', 'setid', 'prog', 'set', 'bell', 'play', 'month', 'num', 'room', 'mail', 'subject', 'calview', 'day', 'checkSet'].map((a) => active.dataset[a] && `[data-${a.replace(/[A-Z]/, (c) => '-' + c.toLowerCase())}="${CSS.escape(active.dataset[a])}"]${active.dataset.v ? `[data-v="${active.dataset.v}"]` : ''}`).find(Boolean);
+      ['tab', 'item', 'kind', 'setid', 'prog', 'set', 'bell', 'play', 'month', 'num', 'room', 'mail', 'subject', 'calview', 'day', 'task', 'week', 'checkSet'].map((a) => active.dataset[a] && `[data-${a.replace(/[A-Z]/, (c) => '-' + c.toLowerCase())}="${CSS.escape(active.dataset[a])}"]${active.dataset.v ? `[data-v="${active.dataset.v}"]` : ''}`).find(Boolean);
     $('panel').innerHTML = html;
     $('panel').dataset.html = html;
     if (sel) $('panel').querySelector(sel)?.focus();
@@ -332,6 +372,7 @@ function render(force) {
 $('tabs').addEventListener('click', (e) => {
   const t = e.target.dataset.tab;
   if (!t) return;
+  if (hearing) hear(false);
   tab = t; trying = null; month = new Date();
   render(true);
   $('panel').scrollTop = 0;
@@ -348,8 +389,12 @@ $('panel').addEventListener('click', (e) => {
   const d = b.dataset;
   if (d.prog) flufli.set({ programId: d.prog });
   else if ('subject' in d) flufli.set({ subjectId: d.subject || null });
-  else if (d.calview) { tab = 'calendario'; cal = d.calview; render(true); $('panel').scrollTop = 0; }
+  else if (d.calview) { tab = 'calendario'; cal = d.calview; weekBack = 0; render(true); $('panel').scrollTop = 0; }
+  else if (d.week) { weekBack = Math.max(0, weekBack + Number(d.week)); render(true); }
   else if (d.day) { picked = picked === d.day ? null : d.day; render(true); }
+  else if (d.deltask) flufli.study('removeTask', d.deltask);
+  else if ('hear' in d) hear(!hearing);
+  else if (d.backup) flufli.backup(d.backup).then((x) => { const t = { saved: 'Copia guardada', restored: 'Datos recuperados', bad: 'Ese archivo no es una copia de Flufli.', error: 'No se ha podido escribir el archivo. Prueba en otra carpeta.', busy: 'Termina la sesión antes de usar las copias.' }[x]; if (t) toast(t); });
   else if (d.delexam) flufli.study('removeExam', d.delexam);
   else if (d.delsubj) flufli.study('removeSubject', d.delsubj);
   else if ('icsagain' in d) { toast('Leyendo tu calendario'); flufli.study('fetchIcs', state.icsUrl).then(showIcs); }
@@ -400,6 +445,7 @@ $('panel').addEventListener('submit', async (e) => {
   const f = Object.fromEntries(new FormData(e.target));
   document.activeElement.blur();
   if (e.target.id === 'examForm') { if (await flufli.study('addExam', f)) toast('Examen guardado'); else toast('Ese examen ya estaba o la fecha no es válida'); return; }
+  if (e.target.id === 'taskForm') { if (await flufli.study('addTask', f.text)) { render(true); $('taskForm').firstElementChild.focus(); } else toast('Ya tienes 12 tareas pendientes. Tacha alguna antes.'); return; }
   if (e.target.id === 'subjForm') { if (!(await flufli.study('addSubject', f.name))) toast('Puedes tener hasta 16 asignaturas'); render(true); return; }
   if (e.target.id === 'icsForm') { toast('Leyendo tu calendario'); return showIcs(await flufli.study('fetchIcs', f.url)); }
   if (e.target.id === 'joinForm') {
@@ -426,12 +472,24 @@ $('panel').addEventListener('change', (e) => {
     if (k === 'sharePhoto' && on && state.face) shrink(state.face).then((faceSmall) => flufli.set({ sharePhoto: true, faceSmall }));
     else flufli.set({ [k]: on });
   }
+  if (t.dataset.task) flufli.study('toggleTask', t.dataset.task);
+  if ('ambient' in t.dataset) { flufli.set({ ambient: t.value }); hear(t.value !== 'no', t.value); }
+  if (t.id === 'ambVol') { flufli.set({ ambientVolume: Number(t.value) }); if (hearing) Ambient.set(Ambient.playing(), Number(t.value)); }
   if (t.dataset.bell) { flufli.set({ [t.dataset.bell]: t.value }); Sound.play(t.value, state.volume); }
 });
 $('panel').addEventListener('keydown', (e) => { if (e.target.id === 'petName' && e.key === 'Enter') e.target.blur(); });
 $('panel').addEventListener('focusout', () => setTimeout(render));
 
 /* ---------- Archivos ---------- */
+/** Prueba del sonido de ambiente en Ajustes; se calla sola a los 12 segundos. */
+let hearTimer;
+function hear(on, id = state.ambient) {
+  clearTimeout(hearTimer);
+  hearing = on;
+  Ambient.set(on ? Ambient.resolve(id, state.worn.bg) : null, state.ambientVolume);
+  if (on) hearTimer = setTimeout(() => hear(false), 12000);
+  render();
+}
 function pick(kind) {
   const i = document.createElement('input');
   i.type = 'file';

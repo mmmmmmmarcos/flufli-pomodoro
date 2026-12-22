@@ -1,18 +1,19 @@
 {
   "name": "flufli-pomodoro",
   "productName": "Flufli Pomodoro",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Temporizador pomodoro con una mascota que estudia contigo",
   "author": "Marcos",
   "private": true,
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/core.test.js test/updates.test.js test/progress.test.js test/together.test.js test/bond.test.js test/notes.test.js test/study.test.js",
+    "test": "node --test test/core.test.js test/updates.test.js test/progress.test.js test/together.test.js test/bond.test.js test/notes.test.js test/study.test.js test/extras.test.js",
     "dist": "electron-builder --win nsis --x64 --publish never",
     "test:app": "node test/e2e.js",
     "release": "electron-builder --win nsis --x64 --publish always",
     "test:juntos": "node test/juntos.js",
+    "test:extras": "node test/extras.js",
     "test:estudio": "node test/estudio.js",
     "test:descanso": "node test/descanso.js",
     "test:red": "node test/red.js"

@@ -23,7 +23,28 @@ function render() {
   $('pet').setAttribute('aria-label', `${state.name}. ${$('label').textContent}`);
   document.body.classList.toggle('ringing', s.waiting);
   Play.render();
+  task();
+  Ambient.set(Acts.studying() ? Ambient.resolve(state.ambient, state.worn.bg) : null, state.ambientVolume);
 }
+/** La primera tarea pendiente, solo mientras se estudia. */
+let ticking = false;
+function task() {
+  if (ticking) return;
+  const t = state.tasks.find((x) => !x.done), el = $('task');
+  el.hidden = !t || !Acts.studying();
+  if (el.hidden || el.dataset.id === t.id) return;
+  el.dataset.id = t.id;
+  el.className = 'hit';
+  el.innerHTML = `<i></i><span>${clean(t.text)}</span>`;
+  el.title = `Marcar como hecha: ${t.text}`;
+}
+$('task').addEventListener('click', () => {
+  if (ticking) return;
+  ticking = true;
+  $('task').classList.add('done');
+  Acts.play('corazon');
+  setTimeout(async () => { await flufli.study('toggleTask', $('task').dataset.id); ticking = false; render(); }, 1300);
+});
 function friend() {
   const f = link.friend, show = !!(session && state && state.showFriend && f && f.online);
   $('friend').hidden = !show;

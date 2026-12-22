@@ -49,7 +49,7 @@ function clean(p) {
     program: { name: String(g.name || 'Programa').slice(0, 24), study: Math.round(num(g.study, 1, 180)), rest: Math.round(num(g.rest, 1, 60)), blocks: Math.round(num(g.blocks, 1, 12)) },
     week: { key: String(k.key || '').slice(0, 10), min: Math.floor(num(k.min, 0, 10080)) },
     joint: { min: Math.round(num(j.min, 60, 6000)), at: num(j.at, 0, 9e15) },
-    notes: p.notes === true, owned: Array.isArray(p.owned) ? p.owned.filter((x) => ITEMS.some((i) => i.id === x)).slice(0, 150) : [], got: stamps(p.got), read: stamps(p.read),
+    notes: p.notes === true, level: num(p.level, 6, 999), owned: Array.isArray(p.owned) ? p.owned.filter((x) => ITEMS.some((i) => i.id === x)).slice(0, 150) : [], got: stamps(p.got), read: stamps(p.read),
   };
 }
 const isOnline = (f, now = Date.now()) => !!f && f.phase !== 'off' && now - f.ts < ALIVE;

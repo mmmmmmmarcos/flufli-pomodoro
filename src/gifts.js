@@ -5,7 +5,8 @@ const set = (id) => SETS.find((x) => x.id === id);
 const parts = (id) => (item(id) ? [id] : set(id) ? set(id).items : []);
 const valid = (id) => parts(id).length > 0;
 /** Precio para quien ya tiene `theirs`. null si no se le puede regalar. */
-function price(id, theirs) {
+function price(id, theirs, level = Infinity) {
+  if (parts(id).some((x) => (item(x).since || 0) > level)) return null;
   const left = parts(id).filter((x) => !theirs.includes(x));
   if (!left.length) return null;
   const sum = left.reduce((n, x) => n + item(x).price, 0);
