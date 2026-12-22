@@ -5,3 +5,9 @@
 .paper-1 { background: #ffe6ec radial-gradient(#ffcbd7 5px, transparent 5.5px) 0 0 / 36px 36px; }
 .paper-2 { background: linear-gradient(#cfe4f5 2px, transparent 2px) 0 0 / 28px 28px, linear-gradient(90deg, #cfe4f5 2px, transparent 2px) 0 0 / 28px 28px #f2f9ff; }
 .paper-3 { background: #e4f6e9; box-shadow: inset 0 0 0 12px #bfe6cb; }
+.note .gift { position: absolute; right: 16px; bottom: 16px; width: 150px; background: #fff; border-radius: 20px; padding: 12px 8px 10px; text-align: center; box-shadow: 0 0 0 5px #ff9fb5; }
+.note .gift::before { content: ''; position: absolute; left: 50%; top: -5px; width: 14px; height: 22px; margin-left: -7px; background: #ff9fb5; }
+.note .gift svg { width: 118px; height: 88px; display: block; margin: 0 auto 6px; }
+.note .gift .scene { border-radius: 10px; }
+.note .gift b { font: 700 18px/1.15 Grandstander; }
+.gift .flufli * { animation: none !important; }

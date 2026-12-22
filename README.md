@@ -21,6 +21,8 @@ Esos minutos acelerados sí suman monedas y horas. Para no mezclarlos con los tu
 - `src/main.js`: ventanas, mascota flotante y menú.
 - `src/progress.js`: meta diaria, racha y logros.
 - `src/bond.js`: comida, juegos y amistad en los descansos.
+- `src/study.js`: asignaturas, exámenes e importar calendarios.
+- `src/gifts.js`: regalos.
 - `src/notes.js` y `src/ui/editor.js`: notas para la otra persona.
 - `src/together.js`: estudiar juntos.
 - `src/ui/mascot.js`: dibujo de Flufli y de los complementos.

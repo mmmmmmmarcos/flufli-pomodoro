@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('flufli', {
   joinRoom: (code) => ipcRenderer.invoke('joinRoom', code),
   leaveRoom: () => ipcRenderer.send('leaveRoom'),
   copyCode: () => ipcRenderer.send('copyCode'),
+  study: (what, arg) => ipcRenderer.invoke('study', what, arg),
+  wearGift: (ts) => ipcRenderer.send('wearGift', ts),
   sendNote: (n) => ipcRenderer.invoke('sendNote', n),
   openNote: (ts) => ipcRenderer.invoke('openNote', ts),
   deleteNote: (ts) => ipcRenderer.send('deleteNote', ts),

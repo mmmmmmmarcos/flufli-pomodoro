@@ -11,6 +11,7 @@
   <div id="card">
     <h1 id="name"></h1>
     <p id="status" aria-live="polite"></p>
+    <button id="exam" hidden></button>
     <div id="today"><span></span><i><b></b></i></div>
     <div id="actions"></div>
   </div>
@@ -35,9 +36,12 @@
   <div class="note paper-0" id="paper"><canvas id="ink" width="400" height="400" aria-label="Zona de dibujo"></canvas><textarea id="edText" maxlength="220" spellcheck="false" placeholder="Escribe aquí…" aria-label="Texto de la nota"></textarea></div>
   <div class="tools"><span id="inks" role="group" aria-label="Color del lápiz"></span><span class="sep"></span><button data-w="5" aria-pressed="true">Fino</button><button data-w="13" aria-pressed="false">Grueso</button></div>
   <div class="tools" id="papers" role="group" aria-label="Papel"></div>
+  <div class="tools" id="edGift"></div>
   <div class="row"><button class="plain" id="edNo">Cancelar</button><button class="go" id="edSend">Enviar nota</button></div>
 </dialog>
-<dialog id="reader"><h2 id="rdFrom"></h2><p id="rdWhen"></p><div id="rdNote"></div><div class="row"><button class="plain" id="rdDel">Borrar</button><button class="go" id="rdOk">Cerrar</button></div></dialog>
+<dialog id="gifts"><h2 id="gfTitle"></h2><p>Lo pagas con tus monedas. Solo sale lo que aún no tiene.</p><div id="gfList"></div><div class="row"><button class="plain" id="gfNo">Cancelar</button></div></dialog>
+<dialog id="ics"><h2>Elige tus exámenes</h2><p id="icsInfo"></p><div id="icsList"></div><div class="row"><button class="plain" id="icsNo">Cancelar</button><button class="go" id="icsOk">Añadir</button></div></dialog>
+<dialog id="reader"><h2 id="rdFrom"></h2><p id="rdWhen"></p><div id="rdNote"></div><div class="row"><button class="plain" id="rdDel">Borrar</button><button class="plain" id="rdOk">Cerrar</button><button class="go" id="rdWear">Ponérselo</button></div></dialog>
 <dialog id="leave">
   <h2>¿Dejar de estudiar juntos?</h2><p>Se borra la conexión en este ordenador. Para volver hará falta un código nuevo.</p>
   <div class="row"><button class="plain" id="leaveNo">Cancelar</button><button class="go" id="leaveYes">Desconectar</button></div>

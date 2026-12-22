@@ -15,7 +15,7 @@ function render() {
   $('clock').className = words ? 'words' : '';
   $('clock').innerHTML = words || [...`${m}:${c}`].map((d) => `<i${d === ':' ? ' class="c"' : ''}>${d}</i>`).join('');
   $('label').textContent = s.paused ? 'En pausa, haz clic para seguir' : {
-    study: `Estudio ${s.done + 1} de ${s.blocks}`, rest: Play.label(),
+    study: `${s.subject || 'Estudio'}, ${s.done + 1} de ${s.blocks}`, rest: Play.label(),
     studyDone: 'Haz clic en mí para empezar', restDone: `Haz clic en mí para el bloque ${s.done + 1}`,
     finished: `Has ganado ${s.earned} monedas`,
   }[s.phase];

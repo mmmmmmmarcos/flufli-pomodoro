@@ -12,7 +12,7 @@ const FOOD = {
 const BULB = svg('<path d="M24 4a14 14 0 0 0-8 25q2 2 2 6h12q0-4 2-6a14 14 0 0 0-8-25Z" fill="#ffd95e"/><path d="M18 38h12M20 43h8" stroke="#a390c4" stroke-width="3.500" stroke-linecap="round"/><path d="M17 17q1-6 6-7" stroke="#fff8d8" stroke-width="3" fill="none" stroke-linecap="round"/>'.replaceAll('.500', '.5'));
 
 const Play = (() => {
-  let from = '';
+  let from = '', gift = null;
   let info = { snacks: [], ideas: [] }, view = 'menu', shown = '', mail = { in: [] }, idea = '', game = null, joyUntil = 0, rub = 0, lastPos = null, caressed = false;
   const resting = () => !!session && session.phase === 'rest' && !session.paused;
   const done = () => (session && session.play) || {};
@@ -29,23 +29,24 @@ const Play = (() => {
     if (!on) { shown = ''; return; }
     const d = done(), btn = (act, body, title, o = '') => `<button class="hit ${o.includes('txt') ? 't' : ''}${o.includes('main') ? ' main' : ''}${o.includes('mail') ? ' mail' : ''}" data-act="${act}" title="${title}" aria-label="${title}"${o.includes('off') ? ' disabled' : ''}>${body}</button>`;
     const news = mail.in.filter((n) => !n.read);
-    const html = view === 'note' ? btn('menu', 'Cerrar', 'Cerrar la nota', 'txt main') + (news.length ? btn('note', 'Siguiente', 'Abrir la siguiente nota', 'txt') : '')
+    const html = view === 'note' ? (gift ? btn('wear', 'Ponérselo', 'Ponerle el regalo', 'txt main') : '') + btn('menu', 'Cerrar', 'Cerrar la nota', gift ? 'txt' : 'txt main') + (news.length ? btn('note', 'Siguiente', 'Abrir la siguiente nota', 'txt') : '')
       : view === 'snacks'
       ? info.snacks.map((s) => btn('eat:' + s.id, FOOD[s.id] + (s.price ? `<span class="price">${s.price}</span>` : ''), s.price ? `${s.name}, ${s.price} monedas` : `${s.name}, gratis`, state.coins < s.price ? 'off' : '')).join('') + btn('menu', '✕', 'Cerrar')
       : view === 'idea' ? btn('did', 'Hecho', 'Ya lo he hecho', 'txt main') + btn('other', 'Otra', 'Otra idea', 'txt') + btn('menu', '✕', 'Cerrar')
-        : (news.length ? btn('note', ENVELOPE, `Abrir la nota de ${clean(news[0].from)}`, 'mail') : '') + btn('snacks', FOOD.manzana, d.snack ? 'Ya ha comido en este descanso' : 'Darle de comer', d.snack ? 'off' : '') + btn('ball', BALL, 'Jugar a la pelota') + btn('idea', BULB, d.idea ? 'Idea hecha en este descanso' : 'Idea para descansar', d.idea ? 'off' : '');
+        : (news.length ? btn('note', news[0].gift ? PRESENT : ENVELOPE, `Abrir la nota de ${clean(news[0].from)}`, 'mail') : '') + btn('snacks', FOOD.manzana, d.snack ? 'Ya ha comido en este descanso' : 'Darle de comer', d.snack ? 'off' : '') + btn('ball', BALL, 'Jugar a la pelota') + btn('idea', BULB, d.idea ? 'Idea hecha en este descanso' : 'Idea para descansar', d.idea ? 'off' : '');
     if (html !== shown) { shown = html; $('play').innerHTML = html; }
   }
   /** Texto bajo la cuenta atrás. */
-  const label = () => game ? `Toques: ${game.score}` : view === 'note' ? `Nota de ${from}` : view === 'idea' ? idea : view === 'snacks' ? '¿Qué le das?' : caressed || done().caress ? 'Descanso' : 'Descanso. ¡Acaríciame!';
+  const label = () => game ? `Toques: ${game.score}` : view === 'note' ? `De ${from}` : view === 'idea' ? idea : view === 'snacks' ? '¿Qué le das?' : caressed || done().caress ? 'Descanso' : 'Descanso. ¡Acaríciame!';
 
   async function act(what) {
     const [a, id] = what.split(':');
     if (['menu', 'snacks', 'idea'].includes(a)) { view = a; if (a === 'idea') newIdea(); }
     if (a === 'note') {
       const next = mail.in.find((n) => !n.read), n = next && (await flufli.openNote(next.ts));
-      if (n) { view = 'note'; from = n.from; $('letter').innerHTML = noteHTML(n, 202); $('letter').hidden = false; joy(6000); }
+      if (n) { view = 'note'; from = n.from; gift = n.giftView ? n.ts : null; $('letter').innerHTML = noteHTML(n, 202); $('letter').hidden = false; joy(6000); }
     }
+    if (a === 'wear') { flufli.wearGift(gift); gift = null; view = 'menu'; hearts(5); joy(5000); }
     if (a === 'other') newIdea();
     if (a === 'ball') return start();
     if (a === 'eat') { view = 'menu'; const r = await flufli.interact('snack', id); if (r.ok) { add(FOOD[id], 'food', '', 2200); setTimeout(() => hearts(4), 1700); joy(4500); } }

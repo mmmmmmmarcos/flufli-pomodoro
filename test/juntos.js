@@ -21,7 +21,22 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const b = await launch('ana', { coins: 100, theme: 'pastel', name: 'Pelusa', owned: ['corona-flores', 'alas', 'pelo-musgo', 'bosque'], worn: { fur: 'pelo-musgo', head: 'corona-flores', back: 'alas', bg: 'bosque', look: 'sonrisa' } });
   await wait(400); await a.shot('1-avisos');
   await a.w.click('[data-tab=calendario]'); await a.w.evaluate(() => document.querySelector('#toast').classList.remove('on')); await wait(300); await a.shot('2-calendario');
-  await a.w.selectOption('[data-num=goal]', '30'); await wait(150); assert.equal(a.saved().goal, 30);
+  await a.w.fill('#goalH', '0'); await a.w.fill('#goalM', '35'); await a.w.keyboard.press('Tab'); await wait(150); assert.equal(a.saved().goal, 35);
+  await a.w.fill('[data-num=restDays]', '4'); await a.w.keyboard.press('Tab'); await wait(150); assert.equal(a.saved().restDays, 4);
+  // asignaturas
+  await a.w.click('[data-calview=asignaturas]'); for (const n of ['Redes', 'Matemáticas']) { await a.w.fill('#subjForm input', n); await a.w.click('#subjForm button'); await wait(150); }
+  assert.equal(a.saved().subjects.length, 2);
+  // exámenes: a mano y desde un calendario
+  await a.w.click('[data-calview=examenes]');
+  const plus = (n, h) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, h || 12); return x; }, iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  await a.w.fill('#examForm [name=title]', 'Parcial de Redes'); await a.w.fill('#examForm [name=date]', iso(plus(12))); await a.w.fill('#examForm [name=time]', '09:30'); await a.w.click('#examForm button'); await wait(200);
+  const ics = path.join(T, 'cal.ics'), E = (u, n, t) => `BEGIN:VEVENT\r\nUID:${u}\r\nDTSTART;VALUE=DATE:${iso(plus(n)).replaceAll('-', '')}\r\nSUMMARY:${t}\r\nEND:VEVENT\r\n`;
+  fs.writeFileSync(ics, `BEGIN:VCALENDAR\r\n${E(1, 24, 'Examen final Matemáticas')}${E(2, 3, 'Dentista')}${E(3, 30, 'Prueba de Sistemas')}${E(4, 9, 'Cumple <b>Ana</b>')}END:VCALENDAR`);
+  const fc = a.w.waitForEvent('filechooser'); await a.w.click('[data-pick=ics]'); await (await fc).setFiles(ics); await a.w.waitForSelector('#ics[open]'); await wait(200); await a.shot('2b-importar');
+  assert.equal(await a.w.locator('#icsList input:checked').count(), 2); await a.w.click('#icsOk'); await wait(300); assert.equal(a.saved().exams.length, 3);
+  await a.w.fill('#icsForm input', 'http://no'); await a.w.click('#icsForm button'); await wait(200); assert.match(await a.w.textContent('#toast'), /https/);
+  await a.w.evaluate(() => document.querySelector('#toast').classList.remove('on')); await wait(300); await a.shot('2c-examenes');
+  await a.w.click('[data-tab=programas]'); await a.w.click('[data-subject]:has-text("Redes")'); await wait(150); assert.equal(a.saved().subjectId, a.saved().subjects[0].id); await a.shot('2d-programas');
   await a.w.click('[data-tab=logros]'); await wait(150); await a.shot('3-logros'); assert(a.saved().unlocked.hora);
   await a.w.click('[data-tab=juntos]'); await wait(100); await a.shot('4-sin-conectar');
   await a.w.click('[data-room=create]'); await a.w.waitForSelector('.code'); await wait(300); await a.shot('5-codigo');
@@ -32,7 +47,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await a.w.waitForSelector('.duo', { timeout: 9000 }); await b.w.waitForSelector('.duo', { timeout: 9000 });
   assert.match(await a.w.textContent('.says'), /Pelusa/); assert.match(await b.w.textContent('.says'), /Flufli/);
   // meta compartida
-  await b.w.selectOption('[data-num=joint]', '900'); await a.w.waitForFunction(() => document.querySelector('[data-num=joint]').value === '900', null, { timeout: 8000 });
+  await b.w.fill('#jointH', '13'); await b.w.keyboard.press('Tab'); await a.w.waitForFunction(() => document.querySelector('#jointH').value === '13', null, { timeout: 8000 });
   // Ana estudia y Marcos se une
   let np = b.app.waitForEvent('window'); await b.w.click('[data-do=start]'); const pb = await np; await pb.waitForSelector('svg');
   await a.w.waitForSelector('[data-room=with]', { timeout: 9000 }); await wait(300); await a.shot('6-juntos');
@@ -53,8 +68,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const line = async (pts) => { await a.w.mouse.move(...at(...pts[0])); await a.w.mouse.down(); for (const q of pts.slice(1)) await a.w.mouse.move(...at(...q), { steps: 3 }); await a.w.mouse.up(); };
   await line(Array.from({ length: 41 }, (_, i) => { const u = (i / 40) * 2 * Math.PI; return [200 + 6 * 16 * Math.sin(u) ** 3, 265 - 6 * (13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u))]; }));
   await a.w.click('[data-ink="#4b8fdb"]'); await line([[20, 380], [380, 380]]); await a.w.click('#edUndo');
+  await a.w.click('[data-gift=pick]'); await a.w.waitForSelector('#gifts[open]'); await wait(300); await a.shot('8b-regalos');
+  assert.equal(await a.w.locator('#gfList :text-is("Corona de flores")').count(), 0); // ya la tiene
+  await a.w.click('#gfList button:has-text("Gorro de lana")'); const paid = a.saved().coins;
   await a.w.click('[data-paper="1"]'); await wait(150); await a.shot('9-editor');
-  await a.w.click('#edSend'); await a.w.waitForSelector('#editor', { state: 'hidden' });
+  await a.w.click('#edSend'); await a.w.waitForSelector('#editor', { state: 'hidden' }); assert.equal(a.saved().coins, paid - 90);
   const box = (who) => JSON.parse(fs.readFileSync(path.join(T, who, 'notas.json')));
   await b.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.getTitle() !== 'Flufli').show());
   await b.w.waitForSelector('.mail', { timeout: 8000 }); assert(await b.w.isDisabled('.mail')); assert.equal(box('ana').in[0].read, false); assert.equal(await pb.locator('#play .mail').count(), 0);
@@ -63,7 +81,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await b.shot('7-mascota', pb); await a.shot('8-mascota', pa);
   // Ana deja de estudiar: ya la puede abrir (el sobre en la mascota se prueba en descanso.js)
   await b.w.click('[data-do=stop]'); await b.w.waitForSelector('.mail:not([disabled])'); await b.w.evaluate(() => document.querySelector('#toast').classList.remove('on')); await wait(300); await b.shot('10-sobre');
-  await b.w.click('.mail'); await b.w.waitForSelector('#reader[open]'); await wait(200); await b.shot('11-nota'); assert.match(await b.w.textContent('#rdNote p'), /examen/); assert.equal(await b.w.locator('#rdNote img').count(), 1); await b.w.click('#rdOk');
+  await b.w.click('.mail'); await b.w.waitForSelector('#reader[open]'); await wait(200); await b.shot('11-nota'); assert.match(await b.w.textContent('#rdNote p'), /examen/); assert.equal(await b.w.locator('#rdNote img').count(), 1); assert(b.saved().owned.includes('gorrolana')); await b.w.click('#rdWear'); await wait(200); assert.equal(b.saved().worn.head, 'gorrolana');
   await a.w.waitForFunction(() => /notas: abierta/.test(document.querySelector('#panel').textContent), null, { timeout: 8000 });
   await wait(1500); assert(a.saved().room);
   await a.w.click('[data-do=stop]'); await wait(300); assert(a.saved().togetherMs > 1000);

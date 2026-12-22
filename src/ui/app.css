@@ -236,3 +236,57 @@ dialog .row { justify-content: flex-end; }
 #editor .row { margin-top: 2px; }
 #rdNote { margin: 0 0 14px; display: grid; place-items: center; }
 dialog .note p { color: inherit; margin: 0; }
+
+/* Asignaturas y exámenes */
+#exam { border: 0; background: var(--coin); color: var(--coin-ink); font-weight: 700; font-size: 14px; border-radius: 13px; padding: 4px 14px; margin: -5px auto 12px; display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#exam[hidden] { display: none; }
+.themed #exam { margin-bottom: 10px; }
+.c, .subjects i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; flex: none; }
+.subjects { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px; }
+.subjects span { font-weight: 700; margin-right: 4px; }
+.subjects button { display: inline-flex; align-items: center; border: 2px solid var(--line); background: none; border-radius: 14px; padding: 4px 12px; font-weight: 600; font-size: 14px; }
+.subjects i { background: var(--c); }
+.subjects button[aria-pressed=true] { background: var(--tint); border-color: var(--c, var(--pom)); }
+.subjects .more { border-color: transparent; text-decoration: underline; color: var(--soft); padding: 4px 6px; }
+.nums { font-size: 13px; font-weight: 600; }
+.nums span { display: block; }
+.nums label { display: inline-flex; align-items: center; gap: 5px; margin: 4px 8px 0 0; }
+.nums input { width: 62px; padding: 6px 8px; margin: 0; }
+.inline input { width: 84px; margin: 0; }
+button.day { background: none; border: 0; border-radius: 14px; padding: 0; width: 100%; color: inherit; }
+button.day:hover, button.day[aria-pressed=true] { background: var(--tint); }
+.day.ex::after { content: ''; position: absolute; top: 4px; right: calc(50% - 27px); width: 13px; height: 13px; border-radius: 50%; background: #e5506a; border: 2.5px solid var(--paper); }
+.legend .dotx { background: #e5506a; margin-left: 16px; }
+.detail { background: var(--tint); border-radius: 16px; padding: 11px 16px; margin-top: 10px; }
+.detail strong::first-letter { text-transform: uppercase; }
+.detail strong { display: block; }
+.exam { display: grid; grid-template-columns: 66px 1fr auto; gap: 14px; align-items: center; padding: 11px 0; border-bottom: 2px solid var(--line); }
+.exam .left { background: var(--tint); border-radius: 16px; text-align: center; font-size: 13px; padding: 7px 4px 5px; }
+.exam .left b { display: block; font: 700 23px/1.1 Grandstander; }
+.exam.soon .left { background: var(--go); color: var(--go-ink); }
+.exam strong { font: 700 17px/1.25 Grandstander; display: block; }
+.exam small, .subj small, .ev small { display: block; font-size: 14px; color: var(--soft); }
+.exam small::first-letter { text-transform: uppercase; }
+#examForm { display: grid; grid-template-columns: 1.7fr 1.1fr .8fr; gap: 12px; align-items: end; }
+#examForm label:nth-child(4) { grid-column: 1 / 2; }
+#examForm button { justify-self: start; }
+input[type=date], input[type=time] { display: block; width: 100%; margin-top: 4px; background: var(--paper); border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+#icsForm, #subjForm { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; margin: 12px 0; }
+.subj { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; padding: 11px 0; border-bottom: 2px solid var(--line); }
+.subj input { margin: 0; font-weight: 700; border-color: transparent; padding: 5px 8px; }
+.subj input:hover, .subj input:focus { border-color: var(--line); }
+.subj .track, .subj small { grid-column: 2 / 4; margin-left: 8px; }
+#ics, #gifts { width: 560px; max-height: 88vh; }
+#icsList, #gfList { max-height: 52vh; overflow-y: auto; margin-bottom: 14px; }
+.ev { display: flex; gap: 12px; align-items: center; padding: 8px 4px; margin: 0; border-bottom: 2px solid var(--line); cursor: pointer; }
+.ev input { width: 19px; height: 19px; accent-color: var(--pom); flex: none; }
+.ev b { display: block; }
+#gfList .item:disabled { opacity: .45; cursor: default; }
+.picked { display: inline-flex; align-items: center; gap: 8px; background: var(--tint); border-radius: 12px; padding: 3px 12px 3px 6px; }
+.picked svg { width: 40px; height: 32px; }
+#rdWear[hidden] { display: none; }
+#paper { zoom: .82; }
+.hasexam #flufli { top: 63%; }
+.hasexam #floor { top: 55%; }
+.hasexam #rug { top: 57%; }
+.hasexam #scene { inset: auto; top: -8%; left: 0; width: 100%; height: 108%; }

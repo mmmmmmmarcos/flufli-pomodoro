@@ -2,8 +2,6 @@
 const { ITEMS, SETS } = require('./catalog');
 const bond = require('./bond');
 const MIN = 60000, GOAL_COINS = 10, JOINT_COINS = 50;
-const GOALS = [15, 30, 45, 60, 90, 120, 180, 240, 300];
-const JOINT_GOALS = [120, 300, 600, 900, 1200, 1800, 2400];
 
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
@@ -90,4 +88,4 @@ const summary = (s, now = new Date()) => ({
   week: weekMinutes(s, now), weekKey: weekKey(now), bond: bond.summary(s),
   achievements: ACHIEVEMENTS.map((a) => ({ id: a.id, name: a.name, text: a.text, unit: a.unit, goal: a.goal, coins: a.coins, item: a.item, now: Math.min(a.goal, a.now(s)), date: s.unlocked[a.id] || null })),
 });
-module.exports = { GOALS, JOINT_GOALS, ACHIEVEMENTS, streak, restLeft, weekMinutes, weekKey, check, summary, dayKey };
+module.exports = { ACHIEVEMENTS, streak, restLeft, weekMinutes, weekKey, check, summary, dayKey };

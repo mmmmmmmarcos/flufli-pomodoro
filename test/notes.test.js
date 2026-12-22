@@ -4,7 +4,7 @@ const img = (len = 100) => 'data:image/webp;base64,' + 'A'.repeat(len);
 test('solo pasan notas válidas', () => {
   assert.equal(n.clean(null), null); assert.equal(n.clean({ text: '   ' }), null); assert.equal(n.clean({ text: 5, img: 'http://x' }), null);
   assert.equal(n.clean({ img: img(50000) }), null); assert.equal(n.clean({ img: 'data:image/svg+xml;base64,AAAA' }), null);
-  assert.deepEqual(n.clean({ text: 'x'.repeat(999), paper: 99, z: 1 }), { text: 'x'.repeat(220), img: null, paper: 0 });
+  assert.deepEqual(n.clean({ text: 'x'.repeat(999), paper: 99, z: 1 }), { text: 'x'.repeat(220), img: null, gift: null, paper: 0 });
   assert.equal(n.clean({ text: '', img: img() }).img, img());
 });
 test('envío, entrega y lectura', () => {

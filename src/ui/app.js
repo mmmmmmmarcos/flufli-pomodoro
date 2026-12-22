@@ -3,7 +3,8 @@ const esc = clean;
 let data, state, link = { linked: false }, mail = { in: [], out: [], canOpen: true }, update = null, session = null, tab = 'programas', trying = null, month = new Date(), drawn;
 const TABS = { programas: 'Programas', calendario: 'Calendario', tienda: 'Tienda', logros: 'Logros', juntos: 'Juntos', ajustes: 'Ajustes' };
 const KINDS = { sets: 'Conjuntos', bg: 'Fondos', look: 'Caras', fur: 'Pelo', head: 'Cabeza', eyes: 'Gafas', neck: 'Cuello', back: 'Espalda' };
-let kind = 'sets';
+let kind = 'sets', cal = 'mes', picked = null, found = [];
+const CALS = { mes: 'Mes', examenes: 'Exámenes', asignaturas: 'Asignaturas' };
 const itemById = (id) => data.items.find((i) => i.id === id);
 const owns = (id) => (id === 'foto' ? !!state.face : itemById(id).price === 0 || state.owned.includes(id));
 const outfit = (set) => Object.fromEntries(set.items.map((id) => [itemById(id).slot, id]));
@@ -47,6 +48,10 @@ function room() {
   $('streak').lastElementChild.textContent = g.streak;
   $('streak').setAttribute('aria-label', `Racha de ${plural(g.streak, 'día', 'días')}`);
   $('streak').classList.toggle('off', !g.met);
+  const ex = state.upcoming[0];
+  $('exam').hidden = !ex || ex.days > 30;
+  $('room').classList.toggle('hasexam', !$('exam').hidden);
+  $('exam').textContent = ex ? ex.says : '';
   $('today').firstElementChild.textContent = g.met ? `Meta de hoy cumplida: ${hours(g.today * 60000)}` : `Hoy ${g.today} de ${state.goal} min`;
   $('today').querySelector('b').style.width = `${Math.min(100, (g.today / state.goal) * 100)}%`;
 
@@ -66,7 +71,8 @@ function room() {
     actions = `<button class="plain" data-do="stop">Terminar</button>${session.waiting ? '' : `<button class="plain" data-do="pause">${session.paused ? 'Reanudar' : 'Pausar'}</button>`}<button class="go" data-do="hide">Ocultar</button>`;
   } else {
     const p = chosen();
-    status = `${p.name}: ${p.study} min de estudio y ${p.rest} de descanso`;
+    const x = state.subjects.find((y) => y.id === state.subjectId);
+    status = `${x ? x.name + ', ' : ''}${p.name}: ${p.study} min y ${p.rest} de descanso`;
     actions = '<button class="go" data-do="start">Empezar a estudiar</button>';
   }
   $('status').textContent = status;
@@ -86,7 +92,11 @@ $('actions').addEventListener('click', async (e) => {
 /* ---------- Pestañas ---------- */
 const views = {
   programas() {
-    return `<div role="radiogroup" aria-label="Programa">${programs().map((p) => {
+    const list = state.subjects.filter((x) => !x.hidden);
+    return `<div class="subjects" role="group" aria-label="Qué vas a estudiar"><span>Estudiar</span>
+      <button data-subject="" aria-pressed="${!state.subjectId}">Lo que toque</button>${list.map((x) => `<button data-subject="${x.id}" aria-pressed="${state.subjectId === x.id}" style="--c:${x.color}"><i></i>${esc(x.name)}</button>`).join('')}
+      <button class="more" data-calview="asignaturas">${list.length ? 'Editar' : 'Añadir asignaturas'}</button></div>
+    <div role="radiogroup" aria-label="Programa">${programs().map((p) => {
       const bar = Array.from({ length: p.blocks }, (_, i) => `<i style="flex:${p.study}"></i>${i < p.blocks - 1 ? `<i class="r" style="flex:${p.rest}"></i>` : ''}`).join('');
       return `<div class="progrow"><button class="prog" role="radio" aria-checked="${p.id === chosen().id}" data-prog="${esc(p.id)}">
         <strong>${esc(p.name)}</strong><span class="time">${hours(total(p) * 60000)}</span>
@@ -104,6 +114,34 @@ const views = {
     </form>`;
   },
   calendario() {
+    const tabs = `<div class="chips" role="group" aria-label="Vistas del calendario">${Object.entries(CALS).map(([k, t]) => `<button data-calview="${k}" aria-pressed="${k === cal}">${t}</button>`).join('')}</div>`;
+    return tabs + views['cal_' + cal]();
+  },
+  cal_examenes() {
+    const list = state.upcoming, sub = (id) => state.subjects.find((x) => x.id === id);
+    const month30 = (id) => { const b = state.bySubject[id] || {}, from = new Date(); from.setDate(from.getDate() - 30); return Object.entries(b).filter(([k]) => k >= key(from)).reduce((n, [, ms]) => n + ms, 0); };
+    return `${list.length ? list.map((e) => { const x = sub(e.subjectId); return `<div class="exam${e.days <= 3 ? ' soon' : ''}"><div class="left"><b>${e.days === 0 ? 'Hoy' : e.days}</b>${e.days ? (e.days === 1 ? 'día' : 'días') : ''}</div>
+        <div><strong>${esc(e.title)}</strong><small>${new Date(e.date + 'T12:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}${e.time ? `, ${e.time}` : ''}</small>${x ? `<small><i class="c" style="background:${x.color}"></i>${esc(x.name)}: ${hours(month30(x.id))} en los últimos 30 días</small>` : ''}</div>
+        <button class="x" data-delexam="${e.id}" aria-label="Borrar ${esc(e.title)}">Borrar</button></div>`; }).join('') : '<p class="hint">No hay exámenes a la vista. Añádelos a mano o importa tu calendario.</p>'}
+      <h2>Añadir un examen</h2>
+      <form id="examForm"><label class="f">Examen<input type="text" name="title" maxlength="60" placeholder="Parcial de Redes" required></label><label class="f">Día<input type="date" name="date" min="${key(new Date())}" required></label><label class="f">Hora<input type="time" name="time"></label>
+        <label class="f">Asignatura<select name="subjectId"><option value="">La que diga el nombre</option>${state.subjects.filter((x) => !x.hidden).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label><button class="plain">Guardar examen</button></form>
+      <h2>Importar tu calendario</h2>
+      <p>Sirve el archivo .ics que exportan Google Calendar, Outlook, Apple o Moodle. Luego eliges qué eventos son exámenes.</p>
+      <div class="row" style="margin:12px 0"><button class="plain" data-pick="ics">Elegir archivo</button>${state.icsUrl ? '<button class="plain" data-icsagain>Actualizar desde mi enlace</button><button class="x" data-icsforget>Olvidar enlace</button>' : ''}</div>
+      <form id="icsForm"><label class="f">O pega el enlace del calendario<input type="text" name="url" placeholder="https://…/basic.ics" autocomplete="off" spellcheck="false"></label><button class="plain">Leer enlace</button></form>
+      <p class="hint">El enlace privado de tu calendario da acceso a todos tus eventos. Se guarda solo en este ordenador.</p>`;
+  },
+  cal_asignaturas() {
+    const list = state.subjects.filter((x) => !x.hidden), pre = key(new Date()).slice(0, 7);
+    const sum = (id, m) => Object.entries(state.bySubject[id] || {}).filter(([k]) => !m || k.startsWith(m)).reduce((n, [, ms]) => n + ms, 0);
+    const max = Math.max(1, ...list.map((x) => sum(x.id, pre)));
+    return `${list.length ? list.map((x) => `<div class="subj"><i class="c" style="background:${x.color}"></i><input type="text" data-subj="${x.id}" maxlength="28" value="${esc(x.name)}" aria-label="Nombre de la asignatura"><button class="x" data-delsubj="${x.id}" aria-label="Quitar ${esc(x.name)}">Quitar</button>
+        <div class="track"><b style="width:${(sum(x.id, pre) / max) * 100}%;background:${x.color}"></b></div><small>${hours(sum(x.id, pre))} este mes, ${hours(sum(x.id))} en total</small></div>`).join('') : '<p class="hint">Añade tus asignaturas y elige una antes de empezar. Aquí verás las horas de cada una.</p>'}
+      <form id="subjForm"><label class="f">Nueva asignatura<input type="text" name="name" maxlength="28" placeholder="Redes" required></label><button class="plain">Añadir</button></form>
+      ${list.length ? '<p class="hint">Si quitas una asignatura, sus horas siguen contando en el total.</p>' : ''}`;
+  },
+  cal_mes() {
     const now = new Date(), H = state.history, y = month.getFullYear(), m = month.getMonth();
     const sum = (from, days) => Array.from({ length: days }, (_, i) => H[key(new Date(from.getFullYear(), from.getMonth(), from.getDate() + i))] || 0).reduce((a, b) => a + b, 0);
     const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
@@ -112,19 +150,21 @@ const views = {
       const d = new Date(y, m, i + 1), ms = H[key(d)] || 0, mins = Math.floor(ms / 60000);
       const met = state.goalDays[key(d)], r = mins ? 13 + 12 * Math.min(1, Math.sqrt(mins / 300)) : 0; // la bola de pelo crece hasta las 5 h
       const ball = r ? `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="${fluff(32, 32, r, r, 18, 4)}" fill="var(${met ? '--pom' : '--pom2'})"/></svg>` : '';
-      return `<div class="day${mins ? ' on' : ''}${met ? ' met' : ''}${key(d) === key(now) ? ' today' : ''}${d > now ? ' future' : ''}"${key(d) === key(now) ? ' aria-current="date"' : ''}>${ball}<em>${i + 1}</em>${mins ? `<small>${mins >= 60 ? `${Math.floor(mins / 60)} h${mins % 60 ? ' ' + (mins % 60) : ''}` : mins + ' min'}</small>` : ''}</div>`;
+      const exams = state.exams.filter((e) => e.date === key(d));
+      return `<button data-day="${key(d)}" aria-pressed="${picked === key(d)}" class="day${exams.length ? ' ex' : ''}${mins ? ' on' : ''}${met ? ' met' : ''}${key(d) === key(now) ? ' today' : ''}${d > now ? ' future' : ''}"${key(d) === key(now) ? ' aria-current="date"' : ''}>${ball}<em>${i + 1}</em>${mins ? `<small>${mins >= 60 ? `${Math.floor(mins / 60)} h${mins % 60 ? ' ' + (mins % 60) : ''}` : mins + ' min'}</small>` : exams.length ? '<small>examen</small>' : ''}</button>`;
     }).join('');
-    const g = state.prog, opt = (list, v, t) => list.map((x) => `<option value="${x}"${x === v ? ' selected' : ''}>${t(x)}</option>`).join('');
+    const detail = picked && picked.startsWith(`${y}-${String(m + 1).padStart(2, '0')}`) ? dayDetail(picked) : '';
+    const g = state.prog;
     const free = g.restLeft === 1 ? 'Te queda 1 día libre' : `Te quedan ${g.restLeft} días libres`;
     return `<div class="goal"><div><b>${plural(g.streak, 'día', 'días')}</b> de racha<small>Tu mejor racha: ${state.bestStreak}</small></div>
-        <label>Meta diaria<select data-num="goal">${opt(data.goals, state.goal, (x) => hours(x * 60000))}</select></label>
-        <label>Días libres por semana<select data-num="restDays">${opt([0, 1, 2, 3], state.restDays, String)}</select></label>
+        <div class="nums" role="group" aria-label="Meta diaria"><span>Meta diaria</span><label><input type="number" id="goalH" min="0" max="16" value="${Math.floor(state.goal / 60)}"> h</label><label><input type="number" id="goalM" min="0" max="59" value="${state.goal % 60}"> min</label></div>
+        <div class="nums"><span>Días libres por semana</span><label><input type="number" data-num="restDays" min="0" max="6" value="${state.restDays}" aria-label="Días libres por semana"> de 7</label></div>
         <p class="hint">${g.met ? 'Hoy ya has cumplido.' : `Te faltan ${plural(state.goal - g.today, 'minuto', 'minutos')} para la meta de hoy (+10 monedas).`} ${state.restDays ? `${free} esta semana sin perder la racha.` : 'Sin días libres, un día sin cumplir rompe la racha.'}</p></div>
       <div class="totals"><div>Hoy<b>${hours(sum(now, 1))}</b></div><div>Esta semana<b>${hours(sum(monday, 7))}</b></div><div>${month.toLocaleDateString('es', { month: 'long' }).replace(/^./, (c) => c.toUpperCase())}<b>${hours(sum(new Date(y, m, 1), days))}</b></div></div>
       <div class="calhead"><button class="plain" data-month="-1">Anterior</button><h2>${month.toLocaleDateString('es', { month: 'long', year: 'numeric' })}</h2><button class="plain" data-month="1"${y === now.getFullYear() && m === now.getMonth() ? ' disabled style="visibility:hidden"' : ''}>Siguiente</button></div>
-      <div class="cal">${['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'].map((d) => `<span>${d}</span>`).join('')}${'<div></div>'.repeat(lead)}${cells}</div>
+      <div class="cal">${['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'].map((d) => `<span>${d}</span>`).join('')}${'<div></div>'.repeat(lead)}${cells}</div>${detail}
       ${Object.keys(H).length ? '' : '<p class="hint" style="margin-top:14px">Cada día que estudies aparecerá aquí una bola de pelo. Cuanto más estudies, más grande.</p>'}
-      <p class="hint legend"><i></i>Meta cumplida<i class="no"></i>Sin llegar a la meta</p>`;
+      <p class="hint legend"><i></i>Meta cumplida<i class="no"></i>Sin llegar a la meta<i class="dotx"></i>Examen</p>`;
   },
   tienda() {
     const chips = `<div class="chips" role="group" aria-label="Secciones de la tienda">${Object.entries(KINDS).map(([k, t]) => `<button data-kind="${k}" aria-pressed="${k === kind}">${t}</button>`).join('')}</div>`;
@@ -180,7 +220,7 @@ const views = {
       <h2>Meta de esta semana</h2>
       <div class="joint"><b style="width:${pc(g.week)}%"></b><b class="you" style="width:${Math.min(100 - pc(g.week), pc(theirs))}%"></b></div>
       <p><strong>${hours(sum * 60000)}</strong> de ${hours(state.joint.min * 60000)}. ${esc(state.name)} lleva ${hours(g.week * 60000)} y ${name}, ${hours(theirs * 60000)}.</p>
-      <label class="inline">Meta entre los dos <select data-num="joint">${data.jointGoals.map((x) => `<option value="${x}"${x === state.joint.min ? ' selected' : ''}>${x / 60} h</option>`).join('')}</select></label>
+      <label class="inline">Meta entre los dos <input type="number" id="jointH" min="1" max="100" value="${Math.round(state.joint.min / 60)}"> horas</label>
       <p class="hint">Al llegar, 50 monedas para cada uno. Si uno cambia la meta, cambia para los dos.</p>${end}`;
   },
   ajustes() {
@@ -204,10 +244,36 @@ const views = {
       <div class="set"><span>${esc(data.version)}</span><div class="row"><button class="plain" data-check${update && ['checking', 'downloading', 'ready'].includes(update.state) ? ' disabled' : ''}>Buscar actualizaciones</button></div><p class="hint">${updateText()}</p></div>`;
   },
 };
+function dayDetail(k) {
+  const ms = state.history[k] || 0, per = state.subjects.map((x) => [x, (state.bySubject[x.id] || {})[k] || 0]).filter(([, v]) => v >= 60000).sort((a, b) => b[1] - a[1]);
+  const rest = ms - per.reduce((n, [, v]) => n + v, 0), exams = state.exams.filter((e) => e.date === k);
+  return `<div class="detail"><strong>${new Date(k + 'T12:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</strong>${exams.map((e) => `<p>Examen: ${esc(e.title)}${e.time ? `, ${e.time}` : ''}</p>`).join('')}
+    <p>${ms >= 60000 ? `${hours(ms)} de estudio` : 'Sin estudio'}${per.length ? ': ' + per.map(([x, v]) => `<i class="c" style="background:${x.color}"></i>${esc(x.name)} ${hours(v)}`).join(', ') + (rest >= 60000 ? `, sin asignatura ${hours(rest)}` : '') : ''}</p></div>`;
+}
+/* Importar calendario */
+function showIcs(events) {
+  if (events === 'url') return toast('Ese enlace no vale. Tiene que empezar por https:// y ser el del calendario en formato iCal.');
+  if (events === 'net') return toast('No se ha podido leer ese enlace. Comprueba que es el correcto y que tienes conexión.');
+  if (!events) return toast('Eso no es un calendario .ics. Expórtalo otra vez desde tu calendario.');
+  if (!events.length) return toast('Ese calendario no tiene eventos a partir de hoy.');
+  found = events;
+  const n = events.filter((e) => e.exam).length;
+  $('icsInfo').textContent = n ? `He marcado ${plural(n, 'evento que parece un examen', 'eventos que parecen exámenes')}. Revisa la lista.` : 'Ningún evento suena a examen. Marca los que lo sean.';
+  $('icsList').innerHTML = events.map((e, i) => [e, i]).sort((a, b) => b[0].exam - a[0].exam).map(([e, i]) => `<label class="ev"><input type="checkbox" value="${i}"${e.exam ? ' checked' : ''}><span><b>${esc(e.title)}</b><small>${new Date(e.date + 'T12:00').toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'long' })}${e.time ? `, ${e.time}` : ''}</small></span></label>`).join('');
+  $('ics').showModal();
+}
+$('icsNo').onclick = () => $('ics').close();
+$('icsOk').onclick = async () => {
+  const list = [...$('icsList').querySelectorAll('input:checked')].map((c) => found[Number(c.value)]);
+  if (!list.length) return toast('Marca al menos un examen');
+  const n = await flufli.study('import', list);
+  $('ics').close();
+  toast(n ? `${plural(n, 'examen añadido', 'exámenes añadidos')}` : 'Ya los tenías. Si alguno cambió de fecha, está actualizado.');
+};
 function notesPanel(name) {
   const unread = mail.in.filter((n) => !n.read), read = mail.in.filter((n) => n.read).reverse(), sent = mail.out.slice(-3).reverse();
   if (!mail.in.length && !mail.out.length) return '';
-  const wait = unread.length ? `<button class="mail" data-mail="${unread[0].ts}"${mail.canOpen ? '' : ' disabled'}>${ENVELOPE}<span><b>${unread.length === 1 ? `${esc(unread[0].from)} te ha dejado una nota` : `Tienes ${unread.length} notas sin abrir`}</b><small>${mail.canOpen ? 'Haz clic para abrirla' : 'Podrás abrirla en el descanso'}</small></span></button>` : '';
+  const wait = unread.length ? `<button class="mail" data-mail="${unread[0].ts}"${mail.canOpen ? '' : ' disabled'}>${unread[0].gift ? PRESENT : ENVELOPE}<span><b>${unread.length === 1 ? `${esc(unread[0].from)} te ha dejado ${unread[0].gift ? 'un regalo' : 'una nota'}` : `Tienes ${unread.length} notas sin abrir`}</b><small>${mail.canOpen ? `Haz clic para abrir${unread[0].gift ? 'lo' : 'la'}` : `Podrás abrir${unread[0].gift ? 'lo' : 'la'} en el descanso`}</small></span></button>` : '';
   const old = read.length ? `<div class="notes">${read.map((n) => `<button data-mail="${n.ts}" aria-label="Nota de ${esc(n.from)}">${noteHTML(n, 104)}</button>`).join('')}</div>` : '';
   const mine = sent.length ? `<p class="hint">Tus últimas notas: ${sent.map((n) => ({ sent: 'pendiente de entregar', got: 'entregada, sin abrir', read: 'abierta' }[n.status])).join('; ')}.</p>` : '';
   return `<h2>Notas</h2>${wait}${old}${mine}`;
@@ -218,6 +284,7 @@ async function readNote(ts) {
   $('rdFrom').textContent = `Nota de ${n.from}`;
   $('rdWhen').textContent = new Date(n.ts).toLocaleString('es', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   $('rdNote').innerHTML = noteHTML(n, 360);
+  $('rdWear').hidden = !n.giftView;
   $('reader').dataset.ts = ts;
   if (!$('reader').open) $('reader').showModal();
 }
@@ -251,10 +318,10 @@ function render(force) {
   $('tabs').innerHTML = Object.entries(TABS).map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${t}${k === 'juntos' && mail.in.some((n) => !n.read) ? '<i class="new" title="Tienes una nota"></i>' : ''}</button>`).join('');
   const html = views[tab]();
   // No redibuja el panel mientras escribes en él.
-  const typing = $('panel').contains(document.activeElement) && document.activeElement.matches('input[type=text], input[type=number], input[type=range], select');
+  const typing = $('panel').contains(document.activeElement) && document.activeElement.matches('input[type=text], input[type=number], input[type=range], input[type=date], input[type=time], select');
   if (force || (html !== $('panel').dataset.html && !typing)) {
     const active = document.activeElement, sel = active && $('panel').contains(active) &&
-      ['tab', 'item', 'kind', 'setid', 'prog', 'set', 'bell', 'play', 'month', 'num', 'room', 'mail', 'checkSet'].map((a) => active.dataset[a] && `[data-${a.replace(/[A-Z]/, (c) => '-' + c.toLowerCase())}="${CSS.escape(active.dataset[a])}"]${active.dataset.v ? `[data-v="${active.dataset.v}"]` : ''}`).find(Boolean);
+      ['tab', 'item', 'kind', 'setid', 'prog', 'set', 'bell', 'play', 'month', 'num', 'room', 'mail', 'subject', 'calview', 'day', 'checkSet'].map((a) => active.dataset[a] && `[data-${a.replace(/[A-Z]/, (c) => '-' + c.toLowerCase())}="${CSS.escape(active.dataset[a])}"]${active.dataset.v ? `[data-v="${active.dataset.v}"]` : ''}`).find(Boolean);
     $('panel').innerHTML = html;
     $('panel').dataset.html = html;
     if (sel) $('panel').querySelector(sel)?.focus();
@@ -279,6 +346,13 @@ $('panel').addEventListener('click', (e) => {
   if (!b) return;
   const d = b.dataset;
   if (d.prog) flufli.set({ programId: d.prog });
+  else if ('subject' in d) flufli.set({ subjectId: d.subject || null });
+  else if (d.calview) { tab = 'calendario'; cal = d.calview; render(true); $('panel').scrollTop = 0; }
+  else if (d.day) { picked = picked === d.day ? null : d.day; render(true); }
+  else if (d.delexam) flufli.study('removeExam', d.delexam);
+  else if (d.delsubj) flufli.study('removeSubject', d.delsubj);
+  else if ('icsagain' in d) { toast('Leyendo tu calendario'); flufli.study('fetchIcs', state.icsUrl).then(showIcs); }
+  else if ('icsforget' in d) flufli.study('forgetUrl');
   else if (d.del) flufli.removeProgram(d.del);
   else if (d.month) { month = new Date(month.getFullYear(), month.getMonth() + Number(d.month), 1); render(true); }
   else if (d.item) {
@@ -313,15 +387,20 @@ async function roomAction(what) {
   if (what === 'note') Editor.open(link.friend.name);
   if (what === 'leave') $('leave').showModal();
 }
+$('rdWear').onclick = () => { flufli.wearGift(Number($('reader').dataset.ts)); $('reader').close(); toast(`${state.name} ya lo lleva puesto`); };
 $('rdOk').onclick = () => $('reader').close();
 $('rdDel').onclick = () => { flufli.deleteNote(Number($('reader').dataset.ts)); $('reader').close(); };
 $('leaveNo').onclick = () => $('leave').close();
 $('leaveYes').onclick = () => { $('leave').close(); flufli.leaveRoom(); };
+$('exam').onclick = () => { cal = 'examenes'; $('tabs').querySelector('[data-tab=calendario]').click(); };
 $('streak').onclick = () => $('tabs').querySelector('[data-tab=calendario]').click();
 $('panel').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
   document.activeElement.blur();
+  if (e.target.id === 'examForm') { if (await flufli.study('addExam', f)) toast('Examen guardado'); else toast('Ese examen ya estaba o la fecha no es válida'); return; }
+  if (e.target.id === 'subjForm') { if (!(await flufli.study('addSubject', f.name))) toast('Puedes tener hasta 16 asignaturas'); render(true); return; }
+  if (e.target.id === 'icsForm') { toast('Leyendo tu calendario'); return showIcs(await flufli.study('fetchIcs', f.url)); }
   if (e.target.id === 'joinForm') {
     if (!(await flufli.joinRoom(f.code))) toast('Ese código no es válido. Cópialo entero, desde FLUFLI hasta el final.');
     return;
@@ -333,6 +412,13 @@ $('panel').addEventListener('change', (e) => {
   const t = e.target;
   if (t.id === 'petName') { if (t.value.trim()) flufli.set({ name: t.value }); else t.value = state.name; }
   if (t.id === 'volume') { flufli.set({ volume: Number(t.value) }); Sound.play(state.bellStudy, Number(t.value)); }
+  if (t.id === 'goalH' || t.id === 'goalM') {
+    const v = (Number($('goalH').value) || 0) * 60 + (Number($('goalM').value) || 0);
+    if (v < 5) toast('La meta mínima son 5 minutos');
+    flufli.set({ goal: Math.max(5, v) });
+  }
+  if (t.id === 'jointH') flufli.set({ joint: Math.max(1, Number(t.value) || 1) * 60 });
+  if (t.dataset.subj) flufli.study('renameSubject', { id: t.dataset.subj, name: t.value });
   if (t.dataset.num) flufli.set({ [t.dataset.num]: Number(t.value) });
   if (t.dataset.checkSet) {
     const k = t.dataset.checkSet, on = t.checked;
@@ -348,9 +434,13 @@ $('panel').addEventListener('focusout', () => setTimeout(render));
 function pick(kind) {
   const i = document.createElement('input');
   i.type = 'file';
-  i.accept = kind === 'photo' ? 'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif' : 'audio/*';
-  i.onchange = () => i.files[0] && (kind === 'photo' ? openCrop : loadSound)(i.files[0]);
+  i.accept = kind === 'ics' ? '.ics,.ical,text/calendar' : kind === 'photo' ? 'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif' : 'audio/*';
+  i.onchange = () => i.files[0] && ({ photo: openCrop, sound: loadSound, ics: loadIcs })[kind](i.files[0]);
   i.click();
+}
+async function loadIcs(file) {
+  if (file.size > 8e6) return toast('Ese calendario es demasiado grande.');
+  showIcs(await flufli.study('readIcs', await file.text()));
 }
 function loadSound(file) {
   if (file.size > 20 * 1024 * 1024) return toast('Ese audio pasa de 20 MB. Elige uno más corto.');
