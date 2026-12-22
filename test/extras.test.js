@@ -27,3 +27,10 @@ test('copia diaria: una por día y como mucho siete', () => {
   fs.writeFileSync(path.join(d, 'flufli.json'), 'dos'); b.daily(d, '2026-12-11');
   const l = fs.readdirSync(path.join(d, 'copias')).sort(); assert.equal(l.length, 7); assert.equal(l[0], 'flufli-2026-12-05.json'); assert.equal(fs.readFileSync(path.join(d, 'copias', l[6]), 'utf8'), 'uno');
 });
+test('códigos de regalo: gratis con el código, 850 para el resto', () => {
+  const k = require('../src/codes'), s = c.defaults(), codes = [{ print: k.print('PRUEBA-12345'), set: 'set-barbara' }], set = c.SETS.find((x) => x.id === 'set-barbara');
+  assert.equal(c.setPrice(s, set), 850);
+  for (const x of ['', 'PRUEBA', 'PRUEBA-12346', null, 'barbara', 'HUELLA']) { assert.equal(k.redeem(s, x, codes), null); assert.equal(k.redeem(s, x), null); }
+  s.owned.push('capucha'); assert.equal(k.redeem(s, ' prueba 12345 ', codes).id, 'set-barbara'); assert.equal(s.owned.length, 5); assert.equal(s.coins, 0); assert.equal(c.setPrice(s, set), 0);
+  assert.equal(k.redeem(s, 'PRUEBA-12345', codes), 'tenido'); assert.equal(s.owned.length, 5);
+});

@@ -16,6 +16,7 @@ const FURS = {
   'pelo-calabaza': ['#f7a04f', '#d97c2c', '#ffedd3', { ears: 'bat', feet: '#5b4a80' }],
   'pelo-fresa': ['#f4708b', '#d24a68', '#fff0f0', { ears: 'leaf', feet: '#7cc36a' }],
   'pelo-sandia': ['#74c983', '#3f9a5b', '#ffb9bd', { feet: '#ff8f98' }],
+  'pelo-barbara': ['#ffffff', '#d5d9e6', '#ffffff', { ears: 'panda', feet: '#2f3448', paws: ['#3a4058', '#23273a'] }],
   'pelo-dorado': ['#f8d272', '#dba93f', '#fff6dc', { feet: '#c98a2e' }],
   'pelo-algodon': ['#ffb8d6', '#f394bd', '#fff3e4', { ears: 'candy', feet: '#a9e3cb' }],
 };
@@ -32,6 +33,7 @@ const DOTS = {
   'pelo-calabaza': () => '<g fill="none" stroke="#e08433" stroke-width="4" stroke-linecap="round"><path d="M72 76Q52 98 50 128T68 172M128 76Q148 98 150 128T132 172M88 71q-4 4-6 9M112 71q4 4 6 9M88 183q-4-5-6-10M112 183q4-5 6-10"/></g>',
   'pelo-fresa': () => spots((x, y) => `<ellipse cx="${x}" cy="${y}" rx="2.3" ry="3.6" fill="#ffe6a0"/>`),
   'pelo-sandia': () => '<g fill="none" stroke="#3f9a5b" stroke-width="6" stroke-linecap="round"><path d="M44 104q8 6 1 13t3 14M156 104q-8 6-1 13t-3 14M66 80q8 2 9 9M134 80q-8 2-9 9M62 164q8 0 11 8M138 164q-8 0-11 8M100 174v8"/></g>' + [[70, 104], [130, 104], [66, 144], [134, 144], [100, 95], [88, 157], [112, 157]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2" ry="3.4" fill="#5a3140"/>`).join(''),
+  'pelo-barbara': () => '<path d="M37 146q-1 13 6 27 57 13 114 0 7-14 6-27-63 12-126 0Z" fill="#2f3448"/><path d="M40 151q60 11 120 0" fill="none" stroke="#454c68" stroke-width="3" stroke-linecap="round"/>',
   'pelo-dorado': () => spots((x, y, i) => spark(x, y, i % 2 ? 0.8 : 1.2, '#fffbe6')),
   'pelo-algodon': () => spots((x, y, i) => `<rect x="${x - 5}" y="${y - 2}" width="10" height="4" rx="2" fill="${['#fff', '#8fd8ff', '#ffe08a', '#a9e3cb'][i % 4]}" transform="rotate(${i * 50} ${x} ${y})"/>`),
 };
@@ -80,6 +82,12 @@ const LOOKS = {
   'cara-monstruo': { ok: `<g class="blink">${[82, 118].map((x) => `<circle cx="${x}" cy="116" r="8" fill="#ffe08a"/><ellipse cx="${x}" cy="116" rx="2.6" ry="6.5" fill="${INK}"/>`).join('')}</g><path d="M80 129q20 9 40 0-3 16-20 16t-20-16Z" fill="${INK}"/><path d="M87 131.5l3.5 6 4-4.5ZM105.5 133l4 4.5 3.5-6ZM97 145l3-5 3 5Z" fill="#fff"/>`, extra: stroke('M71 104l15 5M129 104l-15 5', 3.5), blush: 0 },
   'cara-beso': { ok: eye(82) + stroke('M111 117q7 7 14 0', 3.5) + '<path d="M97 128q8-2 7 3-1 2-4 2 5 0 4 4-2 4-7 1" fill="none" stroke="#d24a68" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>', extra: '<path d="M122 137c-8-5-7-11-3.5-11 2 0 3 1.2 3.5 2.5.5-1.3 1.5-2.5 3.5-2.5 3.5 0 4.5 6-3.5 11Z" fill="#f0567a"/>', blush: 9.5 },
   'cara-fresca': { ok: eyes2(5, 7) + OPEN, extra: '<g fill="#fff" opacity=".85"><path d="M66 124l12-2M65 129l12-2" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M134 124l-12-2M135 129l-12-2" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>', blush: 0 },
+  'cara-barbara': {
+    under: '<path d="M58 121C60 98 78 89 100 89s40 9 42 32c-6-13-16-17-25-13-8 3-11 10-17 10s-9-7-17-10c-9-4-19 0-25 13Z" fill="#9aa1b5"/>',
+    ok: stroke('M71 124q6-7 12 0M117 124q6-7 12 0', 3.5) + '<path d="M83 125q8-10 17-10t17 10q-8 10-17 10t-17-10Z" fill="#ffc94a"/><path d="M84 125q16 4 32 0" fill="none" stroke="#dd9a2c" stroke-width="2.5" stroke-linecap="round"/>',
+    sleep: stroke('M71 121q6 6 12 0M117 121q6 6 12 0', 3.5) + '<path d="M83 125q8-10 17-10t17 10q-8 10-17 10t-17-10Z" fill="#ffc94a"/><path d="M84 125q16 4 32 0" fill="none" stroke="#dd9a2c" stroke-width="2.5" stroke-linecap="round"/>',
+    happy: stroke('M71 124q6-7 12 0M117 124q6-7 12 0', 3.5) + '<path d="M85 127h30q-3 15-15 15t-15-15Z" fill="#e28f2a"/><path d="M92 134q8-4 16 0-3 6-8 6t-8-6Z" fill="#ff8fa6"/><path d="M82 126q9-12 18-12t18 12q-18 6-36 0Z" fill="#ffc94a"/>', blush: 6.5,
+  },
   'cara-golosa': { ok: HAPPY_EYES + smile + '<path d="M101 135.5q7-1 7-4 6 10-1 11-6 0-6-7Z" fill="#ff7d95"/>', extra: '<circle cx="118" cy="135" r="2" fill="#8a5a44"/><circle cx="123" cy="132" r="1.5" fill="#8a5a44"/><path d="M96 126q4-5 8 0-4 4-8 0Z" fill="#fff"/>', blush: 9 },
 };
 
@@ -126,6 +134,8 @@ const WEAR = {
   diadema: `<path d="M52 88Q100 46 148 88" fill="none" stroke="#d24a68" stroke-width="7" stroke-linecap="round"/>${[[78, 66, -12], [122, 66, 12]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M0 0V-16" stroke="#d24a68" stroke-width="4"/><path d="M0-14c-20-13-17-28-8-28 5 0 7 3 8 7 1-4 3-7 8-7 9 0 12 15-8 28Z" fill="#ff7d9c" stroke="#e0567a" stroke-width="2"/><path d="M-9-35q0-4 4-4" stroke="#ffd6e0" stroke-width="3" fill="none" stroke-linecap="round"/></g>`).join('')}`,
   paja: `<ellipse cx="100" cy="82" rx="68" ry="13" fill="#e8bf6c"/><path d="M64 80Q62 42 100 42t36 38q-36 12-72 0Z" fill="#f5d489"/><path d="M63 79q37 13 74 0l-1-12q-36 12-72 0Z" fill="#ff8f98"/><path d="M76 56q24 6 48 0M84 47q16 4 32 0M44 82q10 7 24 9M156 82q-10 7-24 9" stroke="#e0b75f" stroke-width="2.5" fill="none" stroke-linecap="round"/>${flower(134, 72, '#fff', 1.2)}`,
   sol: `<path d="M62 106h76" stroke="#2f2a4a" stroke-width="6" stroke-linecap="round"/><path d="M63 105h33q2 22-15 23-17 0-18-23ZM104 105h33q-1 23-18 23-17-1-15-23Z" fill="#3a3560" stroke="#2f2a4a" stroke-width="2.5"/><path d="M69 110l8 0M110 110l8 0" stroke="#9f97d8" stroke-width="4" stroke-linecap="round"/><path d="M62 106l-9-5M138 106l9-5" stroke="#2f2a4a" stroke-width="5" stroke-linecap="round"/>`,
+  capucha: `<circle cx="55" cy="72" r="17" fill="#2f3448"/><circle cx="145" cy="72" r="17" fill="#2f3448"/><circle cx="54" cy="71" r="9" fill="#4a516e"/><circle cx="146" cy="71" r="9" fill="#4a516e"/><path d="M47 103C43 66 66 50 100 50s57 16 53 53c-10-13-28-20-53-20s-43 7-53 20Z" fill="#fff" stroke="#d5d9e6" stroke-width="2.5" stroke-linejoin="round"/><ellipse cx="82" cy="67" rx="9" ry="6.5" fill="#2f3448" transform="rotate(-24 82 67)"/><ellipse cx="118" cy="67" rx="9" ry="6.5" fill="#2f3448" transform="rotate(24 118 67)"/><circle cx="84" cy="66" r="2.2" fill="#fff"/><circle cx="116" cy="66" r="2.2" fill="#fff"/><ellipse cx="100" cy="73" rx="4.5" ry="3" fill="#2f3448"/>`,
+  pescadito: `<g transform="translate(100 181) rotate(-10)"><path d="M-25 0Q-6-17 17-2L31-12q-4 12 0 24L17 3Q-6 17-25 0Z" fill="#7cc4ea" stroke="#4e9fcd" stroke-width="2.5" stroke-linejoin="round"/><path d="M-9-7q6 7 0 14" fill="none" stroke="#4e9fcd" stroke-width="2.5" stroke-linecap="round"/><circle cx="-16" cy="-2" r="2.4" fill="${INK}"/><path d="M0-4q5-3 9 0M0 4q5 3 9 0" fill="none" stroke="#d8f0fc" stroke-width="2.5" stroke-linecap="round"/></g>`,
   ramo: `<path d="M86 172l14 32 14-32Z" fill="#fff3e2" stroke="#e8d3b4" stroke-width="2"/><path d="M92 190h16" stroke="#ff8fa6" stroke-width="5" stroke-linecap="round"/><path d="M78 172q-8-4-6-12 8 0 10 8ZM122 172q8-4 6-12-8 0-10 8Z" fill="#7cc36a"/>${[[86, 168, '#e5506a'], [114, 168, '#e5506a'], [100, 162, '#ff8fa6'], [93, 176, '#ff8fa6'], [108, 176, '#e5506a']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="9" fill="${c}"/><path d="M${x - 4} ${y}q0-5 4-5t4 4-4 4-3-3" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2" stroke-linecap="round"/>`).join('')}`,
   murcielago: [1, -1].map((k) => `<g transform="translate(100 0) scale(${k} 1)"><path d="M48 128Q70 84 110 78q-6 14 2 24-14 2-18 14-12-4-20 8-10 0-26 20Z" fill="#4a3a78" stroke="#3a2d60" stroke-width="2.5" stroke-linejoin="round"/><path d="M52 126Q76 96 106 84M56 130q22-14 36-14" stroke="#6d5aa6" stroke-width="3" fill="none" stroke-linecap="round"/></g>`).join(''),
   globos: `<path d="M160 150Q184 104 176 52M160 150Q196 116 206 86" fill="none" stroke="#b9a9d6" stroke-width="2.5"/>${[[176, 26, '#ff8fa6'], [206, 60, '#ffc48f']].map(([x, y, c]) => `<path d="M${x} ${y + 27}c-27-17-24-36-11-36 6 0 10 4 11 9 1-5 5-9 11-9 13 0 16 19-11 36Z" fill="${c}"/><path d="M${x - 13} ${y + 1}q0-5 5-5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>`).join('')}`,
@@ -142,6 +152,7 @@ const EARS = {
   owl: (fur, shade) => `<path d="M46 96Q30 66 34 40q8 14 20 18 14 6 26 16Z" fill="${shade}"/><path d="M50 84q-8-14-9-26 8 10 20 16Z" fill="#f3d7b0"/>`,
   leaf: () => '<path d="M60 88Q18 80 20 38q42 2 46 42Z" fill="#6faa4e"/><path d="M58 82Q42 66 30 50M46 70l-12-2M50 74l0-15" stroke="#a9d57f" stroke-width="3" fill="none" stroke-linecap="round"/>',
   fin: (fur, shade) => `<path d="M52 92L18 62l10 24-22-2 14 18-16 8 40 10Z" fill="#ff9f8a" stroke="#ff9f8a" stroke-width="6" stroke-linejoin="round"/><path d="M50 98L26 74M48 106L16 90" stroke="#ffd0c2" stroke-width="3" stroke-linecap="round"/>`,
+  panda: () => '<circle cx="55" cy="74" r="17" fill="#2f3448"/><circle cx="54" cy="73" r="9" fill="#4a516e"/>',
   bat: () => '<path d="M40 98Q24 66 30 34q20 8 26 24 8-6 16-4-2 18-6 26Z" fill="#4a3a78"/><path d="M46 88q-10-20-8-38 10 6 15 18Z" fill="#8a74c4"/>',
   candy: (fur, shade) => '<circle cx="54" cy="74" r="20" fill="#a9e3cb"/><path d="M54 74q5-5 8 1t-8 8-13-8 13-14 19 14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>',
 };
@@ -153,8 +164,7 @@ const BOOK = `<g class="book"><path d="M58 160q22-7 42 4 20-11 42-4v31q-22-7-42 
 function drawFlufli({ face, worn = {}, mood = 'ok', uid = 'f', book = false } = {}) {
   const [fur, shade, light, opt = {}] = FURS[worn.fur] || FURS.lila;
   const look = LOOKS[worn.look] || LOOKS.clasica, blush = look.blush ?? 7.5;
-  const eyes = {
-    ok: look.ok,
+  const eyes = look[mood] || {
     sleep: stroke('M75 119q7 6 14 0M111 119q7 6 14 0', 3.5) + `<ellipse cx="100" cy="135" rx="4" ry="4.5" fill="${INK}"/>`,
     happy: HAPPY_EYES + OPEN,
   }[mood];
@@ -164,7 +174,7 @@ function drawFlufli({ face, worn = {}, mood = 'ok', uid = 'f', book = false } = 
        <circle cx="100" cy="124" r="43" fill="${light}"/>
        <image href="${clean(face)}" x="57" y="81" width="86" height="86" preserveAspectRatio="xMidYMid slice" clip-path="url(#${uid}c)"/>
        <path fill-rule="evenodd" d="${fluff(100, 124, 46, 46, 26, 4)}${fluff(100, 124, 43, 43, 26, -4)}" fill="${fur}"/>`
-    : `<path d="${FACE}" fill="${light}"/>${blush ? `<g fill="#ff9db4" opacity=".75"><ellipse cx="69" cy="130" rx="${blush}" ry="${blush * 0.67}"/><ellipse cx="131" cy="130" rx="${blush}" ry="${blush * 0.67}"/></g>` : ''}${eyes}${look.extra || ''}`;
+    : `<path d="${FACE}" fill="${light}"/>${look.under || ''}${blush ? `<g fill="#ff9db4" opacity=".75"><ellipse cx="69" cy="130" rx="${blush}" ry="${blush * 0.67}"/><ellipse cx="131" cy="130" rx="${blush}" ry="${blush * 0.67}"/></g>` : ''}${eyes}${look.extra || ''}`;
   return `<svg viewBox="0 0 200 208" class="flufli mood-${mood}" aria-hidden="true">
     <ellipse cx="100" cy="199" rx="56" ry="6" fill="#2b2339" opacity=".16"/>
     <g class="body">${WEAR[worn.back] || ''}
@@ -174,7 +184,7 @@ function drawFlufli({ face, worn = {}, mood = 'ok', uid = 'f', book = false } = 
       ${tufts([[93, 72], [70, 84, 0.8], [118, 84, 0.8]], shade)}${DOTS[worn.fur] ? DOTS[worn.fur]() : ''}
       ${inner}
       ${WEAR[worn.neck] || ''}
-      ${book ? BOOK : ''}${PAW.map((d, i) => `<path class="paw p${i}" d="${d}" fill="${fur}" stroke="${shade}" stroke-width="2"/>`).join('')}
+      ${book ? BOOK : ''}${PAW.map((d, i) => `<path class="paw p${i}" d="${d}" fill="${opt.paws ? opt.paws[0] : fur}" stroke="${opt.paws ? opt.paws[1] : shade}" stroke-width="2"/>`).join('')}
       ${WEAR[worn.eyes] || ''}${WEAR[worn.head] || ''}
     </g>${book ? '<ellipse class="zone hit" cx="100" cy="132" rx="66" ry="62" fill="transparent"/>' : ''}</svg>`;
 }

@@ -23,6 +23,7 @@ Esos minutos acelerados sí suman monedas y horas. Para no mezclarlos con los tu
 - `src/bond.js`: comida, juegos y amistad en los descansos.
 - `src/study.js`: asignaturas, exámenes e importar calendarios.
 - `src/gifts.js`: regalos.
+- `src/codes.js`: códigos de regalo (solo su huella).
 - `src/tasks.js`: tareas de la sesión.
 - `src/backup.js`: copias de seguridad.
 - `src/ui/ambient.js`: sonidos de ambiente.

@@ -294,8 +294,8 @@ input[type=date], input[type=time] { display: block; width: 100%; margin-top: 4p
 .task { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 2px solid var(--line); }
 .task .check { font-weight: 600; flex: 1; }
 .task.done span { text-decoration: line-through; color: var(--soft); }
-#taskForm { display: grid; grid-template-columns: 1fr auto; gap: 12px; margin: 12px 0 6px; }
-#taskForm input { margin: 0; }
+#taskForm, #codeForm { display: grid; grid-template-columns: 1fr auto; gap: 12px; margin: 12px 0 6px; }
+#taskForm input, #codeForm input { margin: 0; }
 
 /* Semana */
 .totals small { display: block; font-size: 14px; color: var(--soft); }

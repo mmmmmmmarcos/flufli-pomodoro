@@ -35,6 +35,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const weeks = await w.evaluate(() => { const d = new Date(), m = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)), t = new Date(2026, 11, 1); return Math.round((m - new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7))) / 6048e5); });
   for (let i = 0; i < weeks; i++) await w.click('[data-week="1"]');
   assert.match(await w.textContent('.totals'), /Total1 h/); assert.equal(await w.locator('.week .stack').count(), 1);
+  await w.click('[data-tab=tienda]'); await w.fill('#codeForm input', 'NO-VALE-123'); await w.click('#codeForm button'); await wait(300); assert.match(await w.textContent('#toast'), /no vale/);
   // copia y recuperación
   await w.click('[data-tab=ajustes]'); await w.click('[data-backup=save]'); await wait(300); assert(fs.existsSync(COPY));
   const coins = saved().coins; await w.fill('#petName', 'Otro'); await w.keyboard.press('Enter'); await w.click('[data-tab=tienda]'); await w.click('[data-kind=head]'); await w.click('[data-item=corona]'); await w.click('[data-do=buy]'); await wait(200); assert.equal(saved().coins, coins - 1000);

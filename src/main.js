@@ -12,6 +12,7 @@ const gifts = require('./gifts');
 const study = require('./study');
 const tasks = require('./tasks');
 const backup = require('./backup');
+const codes = require('./codes');
 const { LEVEL } = require('./catalog');
 
 if (process.env.FLUFLI_DATA) app.setPath('userData', process.env.FLUFLI_DATA);
@@ -476,6 +477,7 @@ function wire() {
   on('wearGift', (ts) => { const n = box.in.find((x) => x.ts === ts && x.read && x.gift); if (n) { gifts.wear(state, n.gift); changed(); } });
   ipcMain.handle('study', studyAction);
   ipcMain.handle('backup', backupAction);
+  ipcMain.handle('redeem', (_e, code) => { const r = codes.redeem(state, code); if (r && r.items) changed(); return r && r.items ? { id: r.id, name: r.name } : r; });
   on('deleteNote', (ts) => { box.in = box.in.filter((x) => x.ts !== ts); store.saveNotes(box); pushNotes(); });
   on('hide', () => win && win.hide());
   on('pause', togglePause);

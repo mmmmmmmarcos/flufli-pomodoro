@@ -208,7 +208,9 @@ const views = {
       <div class="sets">${data.sets.map((x) => {
         const on = wearsSet(x), price = state.setPrices[x.id];
         return `<button class="item set-card${on ? ' worn' : ''}${trying === x ? ' trying' : ''}" data-setid="${x.id}" aria-pressed="${on}"><div class="mini">${drawScene(outfit(x).bg, true)}${drawFlufli({ worn: outfit(x) })}</div><span>${x.name}</span><small>${on ? 'Puesto' : price ? coin(price) : 'Poner'}</small></button>`;
-      }).join('')}</div>`;
+      }).join('')}</div>
+      <h2>¿Tienes un código?</h2>
+      <form id="codeForm"><input type="text" name="code" placeholder="Escríbelo aquí" aria-label="Código de regalo" autocomplete="off" spellcheck="false" required><button class="plain">Canjear</button></form>`;
     const tip = { bg: `El fondo se ve en esta ventana. Mientras estudias, ${esc(state.name)} sale sin fondo.`, look: 'Las gafas y los gorros se pueden combinar con cualquier cara, también con tu foto.' }[kind];
     return chips + (tip ? `<p class="hint">${tip}</p>` : '') + `<div class="shop">${data.items.filter((i) => i.slot === kind).map((i) => {
       const worn = state.worn[kind] === i.id;
@@ -445,6 +447,13 @@ $('panel').addEventListener('submit', async (e) => {
   const f = Object.fromEntries(new FormData(e.target));
   document.activeElement.blur();
   if (e.target.id === 'examForm') { if (await flufli.study('addExam', f)) toast('Examen guardado'); else toast('Ese examen ya estaba o la fecha no es válida'); return; }
+  if (e.target.id === 'codeForm') {
+    const r = await flufli.redeem(f.code);
+    if (r === null) return toast('Ese código no vale. Revisa que esté entero.');
+    if (r === 'tenido') return toast('Ya tienes ese regalo');
+    render(true);
+    return toast(`¡Regalo conseguido! ${r.name} ya es tuyo. Haz clic en el conjunto para ponerlo.`);
+  }
   if (e.target.id === 'taskForm') { if (await flufli.study('addTask', f.text)) { render(true); $('taskForm').firstElementChild.focus(); } else toast('Ya tienes 12 tareas pendientes. Tacha alguna antes.'); return; }
   if (e.target.id === 'subjForm') { if (!(await flufli.study('addSubject', f.name))) toast('Puedes tener hasta 16 asignaturas'); render(true); return; }
   if (e.target.id === 'icsForm') { toast('Leyendo tu calendario'); return showIcs(await flufli.study('fetchIcs', f.url)); }
