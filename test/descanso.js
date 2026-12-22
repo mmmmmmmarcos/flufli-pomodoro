@@ -6,6 +6,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   fs.rmSync(T, { recursive: true, force: true }); fs.mkdirSync(D, { recursive: true });
   fs.writeFileSync(path.join(D, 'flufli.json'), JSON.stringify({ v: 3, coins: 50, bond: 62, theme: 'pastel', programId: 'mio-x', custom: [{ id: 'mio-x', name: 'X', study: 1, rest: 60, blocks: 2 }] }));
+  const img = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '../build/icon.png')).toString('base64');
+  fs.writeFileSync(path.join(D, 'notas.json'), JSON.stringify({ in: [{ ts: 1, from: 'Pelusa', read: false, text: '¡Ya queda menos!\nTe quiero mucho', img, paper: 0 }, { ts: 2, from: 'Pelusa', read: false, text: 'Y otra', img: null, paper: 2 }], out: [], seen: [1, 2] }));
   const app = await _electron.launch({ args: ['--no-sandbox', '.'], env: { ...process.env, FLUFLI_DATA: D, FLUFLI_SPEED: '30' } }), errs = (global.errs = []);
   app.on('window', (p) => p.on('pageerror', (e) => errs.push(e.message)));
   const w = await app.firstWindow(); await w.waitForSelector('.prog');
@@ -13,7 +15,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const shot = (n) => p.screenshot({ path: path.join(T, n + '.png'), omitBackground: true }), saved = () => JSON.parse(fs.readFileSync(path.join(D, 'flufli.json')));
   await p.waitForSelector('svg'); assert.equal(await p.isVisible('#play'), false);
   await p.waitForSelector('.ringing', { timeout: 9000 }); await p.focus('#pet'); await p.keyboard.press('Enter');
-  await p.waitForSelector('#play button'); await wait(700); await shot('1-menu');
+  
+  await p.waitForFunction(() => document.querySelector('#notice').textContent.includes('2 notas')); await p.waitForSelector('#play .mail', { timeout: 8000 });
+  await p.evaluate(() => { document.querySelector('#notice').textContent = ''; }); await wait(50); await shot('1b-sobre');
+  await p.click('[data-act=note]'); await p.waitForSelector('#letter:not([hidden])'); await wait(500); await shot('1c-nota'); assert.match(await p.textContent('#letter'), /queda menos/);
+  await p.click('[data-act=note]'); await wait(400); assert.match(await p.textContent('#letter'), /Y otra/); await p.click('[data-act=menu]'); assert.equal(await p.isVisible('#letter'), false); assert.equal(await p.locator('#play .mail').count(), 0);
   const box = await p.locator('#pet').boundingBox();
   for (let i = 0; i < 24; i++) await p.mouse.move(box.x + 70 + (i % 2) * 50, box.y + 110 + (i % 5), { steps: 3 });
   await wait(250); await shot('2-caricias'); assert(saved().bond > 62); assert.equal(await p.locator('.mood-happy').count(), 1);

@@ -44,3 +44,10 @@ html, body { background: transparent; overflow: hidden; height: 100%; }
 @keyframes eat { 0% { transform: translateY(70px) scale(.6); } 22%, 40% { transform: none; } 50%, 60% { transform: scale(.78) rotate(-7deg); } 70%, 80% { transform: scale(.5) rotate(7deg); } 100% { transform: scale(0); } }
 #ball { position: absolute; left: 0; top: 0; width: 50px; height: 50px; margin: -25px 0 0 -25px; padding: 0; border: 0; background: none; cursor: pointer; z-index: 3; touch-action: none; }
 #ball svg { display: block; width: 100%; pointer-events: none; }
+
+#play .mail { border-color: var(--go); animation: nudge 1.6s ease-in-out infinite; }
+@keyframes nudge { 0%, 70%, 100% { transform: none; } 80% { transform: rotate(-9deg) scale(1.08); } 90% { transform: rotate(9deg) scale(1.08); } }
+#letter { position: absolute; left: 24px; bottom: 5px; width: 202px; z-index: 4; animation: open .35s cubic-bezier(.3, 1.5, .6, 1); }
+#letter[hidden] { display: none; }
+#letter .note { border-radius: 20px; outline: 4px solid var(--paper); }
+@keyframes open { from { transform: scale(.4) rotate(-8deg); opacity: 0; } }

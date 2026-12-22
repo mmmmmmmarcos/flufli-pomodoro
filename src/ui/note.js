@@ -1,0 +1,3 @@
+// Una nota tal y como se ve en cualquier ventana. size: ancho en píxeles.
+const noteHTML = (n, size) => `<div class="note paper-${n.paper}" style="zoom:${size / 400}">${n.img ? `<img src="${clean(n.img)}" alt="Dibujo">` : ''}<p>${clean(n.text)}</p></div>`;
+const ENVELOPE = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="10" width="40" height="29" rx="5" fill="#fff3da" stroke="#e8c98f" stroke-width="2"/><path d="M5 13l19 15 19-15" fill="none" stroke="#e8c98f" stroke-width="2.5" stroke-linejoin="round"/><path d="M24 35c-10-7-9-15-4-15 2.5 0 3.5 1.5 4 3 .5-1.5 1.5-3 4-3 5 0 6 8-4 15Z" fill="#f0567a"/></svg>'.replaceAll('.5', '.5');

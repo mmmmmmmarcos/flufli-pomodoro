@@ -38,7 +38,7 @@ setInterval(friend, 1000);
 function notice(list) {
   $('notice').textContent = list.length > 2 ? `Tienes ${list.length} premios nuevos` : list.join('\n');
   clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => { $('notice').textContent = ''; }, 7000);
+  noticeTimer = setTimeout(() => { $('notice').textContent = ''; }, session && session.phase === 'rest' ? 3500 : 7000);
   hop();
 }
 const hop = () => {
@@ -78,5 +78,6 @@ flufli.onRing((which) => Sound.ring(state[which], state.volume));
 flufli.onHush(() => { Sound.stop(); hop(); });
 flufli.onReact(hop);
 flufli.onNotice(notice);
+flufli.onNotes(Play.notes);
 flufli.onFriend((f) => { link = f; friend(); });
 flufli.init().then((d) => { state = d.state; session = d.session; link = d.friend; Play.setup(d); render(); friend(); flufli.petHover(false); });

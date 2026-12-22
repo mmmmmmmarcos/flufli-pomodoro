@@ -40,3 +40,15 @@ test('dos personas se ven, se animan y siguen si cae un servidor', async () => {
   const n = seen.b.length; a.publish(); await until(() => seen.b.length > n);
   a.stop(true); b.stop(true); await wait(300); await b2.close();
 });
+test('una nota espera en el servidor hasta que la otra persona se conecta', async () => {
+  const b1 = await broker(), code = t.newCode(), got = [], raw = [];
+  b1.a.on('publish', (p) => { if (p.topic.includes('/note/')) raw.push(p.payload); });
+  const note = { ts: Date.now(), slot: 1, text: 'hola Ana', img: null, paper: 2 };
+  const mk = (id, o) => t.connect({ code, id, brokers: [b1.url], me: () => status(id), onFriend() {}, onCheer() {}, onStatus() {}, ...o });
+  const a = mk('a', { pendingNotes: () => [note], onNote: () => assert.fail('no debe recibir la suya') }); await until(() => raw.length);
+  a.stop(); await wait(200);
+  let b = mk('b', { onNote: (n) => got.push(n) }); await until(() => got.length); assert.equal(got[0].text, 'hola Ana'); assert.ok(!raw[0].includes('hola'));
+  b.stop(); const a2 = mk('a', {}); await until(() => a2.connected()); a2.clearNote(1); await wait(300);
+  b = mk('b', { onNote: (n) => got.push(n) }); await until(() => b.connected()); await wait(400); assert.equal(got.length, 1);
+  a2.stop(); b.stop(); await wait(200); await b1.close();
+});

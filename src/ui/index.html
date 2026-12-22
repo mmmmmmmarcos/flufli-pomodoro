@@ -1,5 +1,5 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src data:; style-src 'self' 'unsafe-inline'"><title>Flufli Pomodoro</title>
-<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="app.css"></head>
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="note.css"><link rel="stylesheet" href="app.css"></head>
 <body>
 <section id="room" aria-label="Habitación de la mascota">
   <div id="scene" aria-hidden="true"></div>
@@ -26,9 +26,21 @@
   <label>Tamaño <input type="range" id="cropZoom" min="1" max="4" step="0.01"></label>
   <div class="row"><button class="plain" id="cropCancel">Cancelar</button><button class="go" id="cropOk">Usar foto</button></div>
 </dialog>
+<dialog id="editor">
+  <h2 id="edTitle">Nueva nota</h2>
+  <div class="tools" role="group" aria-label="Herramientas">
+    <button data-tool="write" aria-pressed="true">Escribir</button><button data-tool="draw" aria-pressed="false">Dibujar</button><button data-tool="erase" aria-pressed="false">Borrar</button>
+    <span class="sep"></span><button id="edUndo">Deshacer</button><button id="edClear">Vaciar</button>
+  </div>
+  <div class="note paper-0" id="paper"><canvas id="ink" width="400" height="400" aria-label="Zona de dibujo"></canvas><textarea id="edText" maxlength="220" spellcheck="false" placeholder="Escribe aquí…" aria-label="Texto de la nota"></textarea></div>
+  <div class="tools"><span id="inks" role="group" aria-label="Color del lápiz"></span><span class="sep"></span><button data-w="5" aria-pressed="true">Fino</button><button data-w="13" aria-pressed="false">Grueso</button></div>
+  <div class="tools" id="papers" role="group" aria-label="Papel"></div>
+  <div class="row"><button class="plain" id="edNo">Cancelar</button><button class="go" id="edSend">Enviar nota</button></div>
+</dialog>
+<dialog id="reader"><h2 id="rdFrom"></h2><p id="rdWhen"></p><div id="rdNote"></div><div class="row"><button class="plain" id="rdDel">Borrar</button><button class="go" id="rdOk">Cerrar</button></div></dialog>
 <dialog id="leave">
   <h2>¿Dejar de estudiar juntos?</h2><p>Se borra la conexión en este ordenador. Para volver hará falta un código nuevo.</p>
   <div class="row"><button class="plain" id="leaveNo">Cancelar</button><button class="go" id="leaveYes">Desconectar</button></div>
 </dialog>
 <div id="toast" role="status"></div>
-<script src="mascot.js"></script><script src="scenes.js"></script><script src="sounds.js"></script><script src="app.js"></script></body></html>
+<script src="mascot.js"></script><script src="scenes.js"></script><script src="note.js"></script><script src="sounds.js"></script><script src="editor.js"></script><script src="app.js"></script></body></html>

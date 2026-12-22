@@ -204,3 +204,35 @@ dialog .row { justify-content: flex-end; }
 .bond strong { font: 700 18px/1.25 Grandstander; }
 .bond small { font-size: 14px; color: var(--soft); }
 .bond .track { background: var(--paper); margin: 6px 0; }
+
+/* Notas */
+#tabs .new { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #f0567a; margin-left: 6px; vertical-align: 2px; }
+.mail { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; background: var(--tint); border: 2px solid var(--go); border-radius: 18px; padding: 9px 16px; margin-bottom: 12px; }
+.mail:disabled { border-color: var(--line); cursor: default; }
+.mail svg { width: 48px; }
+.mail b, .mail small { display: block; }
+.mail small { color: var(--soft); font-size: 14px; }
+.notes { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
+.notes button { padding: 0; border: 0; background: none; border-radius: 6px; }
+.notes button:hover { transform: rotate(-2deg); }
+#editor, #reader { width: 448px; max-height: 96vh; padding: 18px 24px; }
+#editor h2 { margin-bottom: 8px; }
+#editor[open] { display: flex; flex-direction: column; gap: 8px; }
+#paper { zoom: .9; margin: 0 auto; flex: none; }
+#paper canvas { width: 400px; height: 400px; cursor: crosshair; touch-action: none; }
+#paper textarea { width: 400px; height: 400px; border: 0; background: none; color: inherit; resize: none; outline: none; }
+#paper textarea::placeholder { color: #3b315788; }
+#paper:not(.t-write) textarea { pointer-events: none; }
+.tools { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.tools button { border: 2px solid var(--line); background: none; border-radius: 12px; padding: 3px 11px; font-weight: 600; font-size: 14px; }
+.tools button[aria-pressed=true] { background: var(--pom); border-color: var(--pom); color: var(--pom-ink); }
+.tools button:disabled { opacity: .45; }
+.tools .sep { width: 10px; }
+#inks { display: flex; gap: 6px; }
+.tools .dot, .tools .dot[aria-pressed=true] { width: 28px; height: 28px; border-radius: 50%; padding: 0; background: var(--c); border: 3px solid var(--paper); }
+.tools .dot[aria-pressed=true] { box-shadow: 0 0 0 3px var(--focus); }
+.tools .sheet { display: flex; align-items: center; gap: 6px; padding: 3px 9px 3px 4px; }
+.sheet i.note { width: 100px; height: 100px; zoom: .22; border-radius: 20px; }
+#editor .row { margin-top: 2px; }
+#rdNote { margin: 0 0 14px; display: grid; place-items: center; }
+dialog .note p { color: inherit; margin: 0; }

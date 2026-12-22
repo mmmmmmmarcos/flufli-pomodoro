@@ -44,8 +44,27 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const size = () => a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.getTitle() === 'Flufli').getBounds());
   assert.equal((await size()).width, 390);
   await a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.getTitle() !== 'Flufli').show());
+  // notas: Marcos escribe y dibuja; Ana está estudiando y no la puede abrir todavía
+  await a.w.click('[data-room=note]'); await a.w.waitForSelector('#editor[open]');
+  await a.w.click('#edSend'); assert(await a.w.isVisible('#editor')); // vacía: no se envía
+  await a.w.click('#edText'); await a.w.keyboard.type('¡Ánimo con el examen!\nLuego te llamo');
+  await a.w.click('[data-ink="#f0567a"]'); await a.w.click('[data-w="13"]');
+  const cv = await a.w.locator('#ink').boundingBox(), at = (x, y) => [cv.x + (x / 400) * cv.width, cv.y + (y / 400) * cv.height];
+  const line = async (pts) => { await a.w.mouse.move(...at(...pts[0])); await a.w.mouse.down(); for (const q of pts.slice(1)) await a.w.mouse.move(...at(...q), { steps: 3 }); await a.w.mouse.up(); };
+  await line(Array.from({ length: 41 }, (_, i) => { const u = (i / 40) * 2 * Math.PI; return [200 + 6 * 16 * Math.sin(u) ** 3, 265 - 6 * (13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u))]; }));
+  await a.w.click('[data-ink="#4b8fdb"]'); await line([[20, 380], [380, 380]]); await a.w.click('#edUndo');
+  await a.w.click('[data-paper="1"]'); await wait(150); await a.shot('9-editor');
+  await a.w.click('#edSend'); await a.w.waitForSelector('#editor', { state: 'hidden' });
+  const box = (who) => JSON.parse(fs.readFileSync(path.join(T, who, 'notas.json')));
+  await b.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.getTitle() !== 'Flufli').show());
+  await b.w.waitForSelector('.mail', { timeout: 8000 }); assert(await b.w.isDisabled('.mail')); assert.equal(box('ana').in[0].read, false); assert.equal(await pb.locator('#play .mail').count(), 0);
+  await a.w.waitForFunction(() => document.querySelector('#panel').textContent.includes('entregada, sin abrir'), null, { timeout: 8000 });
   await a.w.click('[data-room=cheer]'); await pb.waitForFunction(() => document.querySelector('#notice').textContent.includes('ánimos'), null, { timeout: 6000 });
   await b.shot('7-mascota', pb); await a.shot('8-mascota', pa);
+  // Ana deja de estudiar: ya la puede abrir (el sobre en la mascota se prueba en descanso.js)
+  await b.w.click('[data-do=stop]'); await b.w.waitForSelector('.mail:not([disabled])'); await b.w.evaluate(() => document.querySelector('#toast').classList.remove('on')); await wait(300); await b.shot('10-sobre');
+  await b.w.click('.mail'); await b.w.waitForSelector('#reader[open]'); await wait(200); await b.shot('11-nota'); assert.match(await b.w.textContent('#rdNote p'), /examen/); assert.equal(await b.w.locator('#rdNote img').count(), 1); await b.w.click('#rdOk');
+  await a.w.waitForFunction(() => /notas: abierta/.test(document.querySelector('#panel').textContent), null, { timeout: 8000 });
   await wait(1500); assert(a.saved().room);
   await a.w.click('[data-do=stop]'); await wait(300); assert(a.saved().togetherMs > 1000);
   await a.w.click('[data-room=leave]'); await a.w.click('#leaveYes'); await wait(500); assert.equal(a.saved().room, null); assert.equal(a.saved().friend, null);

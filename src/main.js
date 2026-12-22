@@ -7,6 +7,7 @@ const startUpdates = require('./updates');
 const progress = require('./progress');
 const bond = require('./bond');
 const together = require('./together');
+const notes = require('./notes');
 
 if (process.env.FLUFLI_DATA) app.setPath('userData', process.env.FLUFLI_DATA);
 const SPEED = app.isPackaged ? 1 : Number(process.env.FLUFLI_SPEED) || 1; // solo para probar rápido
@@ -15,7 +16,7 @@ const BROKERS = !app.isPackaged && process.env.FLUFLI_BROKERS ? process.env.FLUF
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const ui = (f) => path.join(__dirname, 'ui', f);
 
-let store, state, win, pet, session, drag, dark, updates, link, winReady = false, quitting = false;
+let store, state, win, pet, session, drag, dark, updates, link, box, winReady = false, quitting = false;
 const pending = [];
 
 const send = (w, ch, v) => { if (w && !w.isDestroyed()) w.webContents.send(ch, v); };
@@ -50,7 +51,12 @@ let lastPhase = '';
 function pushSession() {
   both('session', session ? session.view() : null);
   const k = session ? [session.phase, session.paused, session.done, session.program.id].join() : '';
-  if (k !== lastPhase) { lastPhase = k; if (link) link.publish(); }
+  if (k !== lastPhase) {
+    lastPhase = k;
+    if (link) link.publish();
+    pushNotes();
+    if (session && session.phase === 'rest' && !session.paused && session.toldNotes !== session.done) { session.toldNotes = session.done; tellNote(); }
+  }
 }
 
 /* ---------- Estudiar juntos ---------- */
@@ -63,11 +69,25 @@ function myStatus() {
     endsAt: session && !session.waiting ? Date.now() + session.left : 0, done: session ? session.done : 0,
     program: p && { name: p.name, study: p.study, rest: p.rest, blocks: p.blocks },
     week: { key: progress.weekKey(now), min: progress.weekMinutes(state, now) }, joint: state.joint,
+    notes: true, ...notes.acks(box),
   };
 }
 const friendOnline = () => !!state.room && together.isOnline(state.friend);
 const friendStudying = () => friendOnline() && state.friend.phase === 'study' && !state.friend.paused && state.friend.endsAt > Date.now();
 const canJoin = () => !session && friendStudying() && state.friend.endsAt - Date.now() > 60000;
+/* Notas: se pueden abrir en cualquier momento menos mientras estudias. */
+const canOpenNotes = () => !session || session.phase !== 'study';
+const notesView = () => ({
+  canOpen: canOpenNotes(),
+  in: box.in.map((n) => (n.read ? n : { ts: n.ts, from: n.from, read: false })),
+  out: box.out,
+});
+let shownNotes = '';
+function pushNotes() {
+  const v = notesView(), k = JSON.stringify([v.canOpen, v.in.map((n) => [n.ts, n.read]), v.out.map((n) => [n.ts, n.status])]);
+  if (k !== shownNotes) { shownNotes = k; both('notes', v); }
+}
+const tellNote = () => { const n = box.in.filter((x) => !x.read); if (n.length && canOpenNotes()) notify([n.length === 1 ? `${n[0].from} te ha dejado una nota` : `Tienes ${n.length} notas sin abrir`]); };
 let shownFriend = '', beside = false;
 function pushFriend(force) {
   const v = state.room ? { linked: true, connected: !!link && link.connected(), friend: state.friend && { ...state.friend, online: friendOnline(), canJoin: canJoin() } } : { linked: false };
@@ -92,10 +112,21 @@ function openRoom() {
       if (newGoal) state.joint = f.joint; // manda la última persona que cambió la meta
       const news = progress.check(state);
       store.save();
+      const r = notes.settle(box, f.got, f.read);
+      for (const slot of r.free) link.clearNote(slot);
+      if (r.changed) { store.saveNotes(box); pushNotes(); }
       if (first) news.push(`${f.name} ya está contigo`);
       if (news.length || first || newGoal) both('state', publicState());
       notify(news);
       pushFriend();
+    },
+    pendingNotes: () => box.out.filter((n) => n.status === 'sent'),
+    onNote(raw) {
+      if (!notes.receive(box, raw, state.friend ? state.friend.name : 'Tu compañía')) return;
+      store.saveNotes(box);
+      link.publish(); // confirma que ha llegado
+      pushNotes();
+      tellNote();
     },
     onCheer() { if (state.friend) { notify([`${state.friend.name} te manda ánimos`]); send(pet, 'react'); } },
   });
@@ -103,10 +134,14 @@ function openRoom() {
 function setRoom(code) {
   if (link) link.stop(true);
   link = null;
+  box.out = [];
+  box.seen = [];
+  store.saveNotes(box);
   Object.assign(state, { room: code, friend: null, deviceId: null, joint: { min: state.joint.min, at: 0 } });
   openRoom();
   changed();
   pushFriend(true);
+  pushNotes();
 }
 let lastCheerSent = 0;
 function cheer() {
@@ -241,6 +276,7 @@ function petMenu(onlyPrograms) {
       ? { label: 'Cambiar programa', submenu: programs }
       : { label: 'Cambiar programa (en el descanso)', enabled: false },
     ...(friendOnline() ? [{ label: `Mandar ánimos a ${state.friend.name}`, click: cheer }] : []),
+    ...(state.friend && state.friend.notes ? [{ label: `Escribir una nota a ${state.friend.name}`, click: () => { showWindow(); send(win, 'compose'); } }] : []),
     { label: 'Abrir la ventana', click: showWindow },
     { type: 'separator' },
     { label: 'Terminar la sesión', click: finish },
@@ -280,7 +316,7 @@ function wire() {
     if (main) winReady = true;
     return {
     friend: JSON.parse(shownFriend || '{"linked":false}'), notices: main ? pending.splice(0) : [],
-    snacks: bond.SNACKS, ideas: bond.IDEAS,
+    notes: notesView(), snacks: bond.SNACKS, ideas: bond.IDEAS,
     goals: progress.GOALS, jointGoals: progress.JOINT_GOALS,
     state: publicState(), session: session ? session.view() : null,
     items: core.ITEMS, sets: core.SETS, bells: core.BELLS,
@@ -317,6 +353,23 @@ function wire() {
   on('leaveRoom', () => setRoom(null));
   on('copyCode', () => state.room && clipboard.writeText(together.showCode(state.room)));
   ipcMain.handle('cheer', cheer);
+  ipcMain.handle('sendNote', (_e, raw) => {
+    if (!link || !state.friend) return 'no';
+    if (box.out.filter((n) => n.status === 'sent').length >= notes.SLOTS) return 'full';
+    const n = notes.write(box, raw);
+    if (!n) return 'no';
+    store.saveNotes(box);
+    link.sendNote(n);
+    pushNotes();
+    return link.connected() ? 'ok' : 'later';
+  });
+  ipcMain.handle('openNote', (_e, ts) => {
+    const n = box.in.find((x) => x.ts === ts);
+    if (!n || (!n.read && !canOpenNotes())) return null;
+    if (!n.read) { n.read = true; store.saveNotes(box); if (link) link.publish(); pushNotes(); }
+    return n;
+  });
+  on('deleteNote', (ts) => { box.in = box.in.filter((x) => x.ts !== ts); store.saveNotes(box); pushNotes(); });
   on('hide', () => win && win.hide());
   on('pause', togglePause);
   on('stop', finish);
@@ -365,6 +418,7 @@ else {
   app.whenReady().then(() => {
     store = openStore(app.getPath('userData'));
     state = store.state;
+    box = store.readNotes(notes.empty());
     lastCoins = state.coins;
     refreshTheme();
     updates = startUpdates({ app, onChange: (s) => send(win, 'update', s) });

@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const esc = clean;
-let data, state, link = { linked: false }, update = null, session = null, tab = 'programas', trying = null, month = new Date(), drawn;
+let data, state, link = { linked: false }, mail = { in: [], out: [], canOpen: true }, update = null, session = null, tab = 'programas', trying = null, month = new Date(), drawn;
 const TABS = { programas: 'Programas', calendario: 'Calendario', tienda: 'Tienda', logros: 'Logros', juntos: 'Juntos', ajustes: 'Ajustes' };
 const KINDS = { sets: 'Conjuntos', bg: 'Fondos', look: 'Caras', fur: 'Pelo', head: 'Cabeza', eyes: 'Gafas', neck: 'Cuello', back: 'Espalda' };
 let kind = 'sets';
@@ -174,7 +174,9 @@ const views = {
     const says = !f.online ? `Última vez ${seen()}` : f.paused ? 'En pausa' : { study: `Estudiando, quedan ${ends(f)}`, rest: `Descansando, quedan ${ends(f)}`, studyDone: 'A punto de descansar', restDone: 'A punto de volver', finished: 'Ha terminado un programa', idle: 'Tiene la app abierta' }[f.phase];
     return `<div class="duo">${drawScene(state.worn.bg, true)}<figure>${drawFlufli({ face: state.face, worn: state.worn, uid: 'yo' })}<figcaption>${esc(state.name)}</figcaption></figure><figure class="${f.online ? '' : 'away'}">${drawFlufli({ face: f.face, worn: f.worn, mood, uid: 'el' })}<figcaption>${name}</figcaption></figure></div>
       <p class="says">${name}: ${says}</p>${net}
-      <div class="row">${f.canJoin ? `<button class="go" data-room="with">Unirme a su bloque</button>` : ''}<button class="plain" data-room="cheer"${f.online && link.connected ? '' : ' disabled'}>Mandar ánimos</button></div>
+      <div class="row">${f.canJoin ? `<button class="go" data-room="with">Unirme a su bloque</button>` : ''}<button class="plain" data-room="cheer"${f.online && link.connected ? '' : ' disabled'}>Mandar ánimos</button><button class="plain" data-room="note"${f.notes ? '' : ' disabled'}>Escribir una nota</button></div>
+      ${f.notes ? '' : `<p class="hint">Para mandar notas, ${name} tiene que actualizar su Flufli.</p>`}
+      ${notesPanel(name)}
       <h2>Meta de esta semana</h2>
       <div class="joint"><b style="width:${pc(g.week)}%"></b><b class="you" style="width:${Math.min(100 - pc(g.week), pc(theirs))}%"></b></div>
       <p><strong>${hours(sum * 60000)}</strong> de ${hours(state.joint.min * 60000)}. ${esc(state.name)} lleva ${hours(g.week * 60000)} y ${name}, ${hours(theirs * 60000)}.</p>
@@ -202,6 +204,23 @@ const views = {
       <div class="set"><span>${esc(data.version)}</span><div class="row"><button class="plain" data-check${update && ['checking', 'downloading', 'ready'].includes(update.state) ? ' disabled' : ''}>Buscar actualizaciones</button></div><p class="hint">${updateText()}</p></div>`;
   },
 };
+function notesPanel(name) {
+  const unread = mail.in.filter((n) => !n.read), read = mail.in.filter((n) => n.read).reverse(), sent = mail.out.slice(-3).reverse();
+  if (!mail.in.length && !mail.out.length) return '';
+  const wait = unread.length ? `<button class="mail" data-mail="${unread[0].ts}"${mail.canOpen ? '' : ' disabled'}>${ENVELOPE}<span><b>${unread.length === 1 ? `${esc(unread[0].from)} te ha dejado una nota` : `Tienes ${unread.length} notas sin abrir`}</b><small>${mail.canOpen ? 'Haz clic para abrirla' : 'Podrás abrirla en el descanso'}</small></span></button>` : '';
+  const old = read.length ? `<div class="notes">${read.map((n) => `<button data-mail="${n.ts}" aria-label="Nota de ${esc(n.from)}">${noteHTML(n, 104)}</button>`).join('')}</div>` : '';
+  const mine = sent.length ? `<p class="hint">Tus últimas notas: ${sent.map((n) => ({ sent: 'pendiente de entregar', got: 'entregada, sin abrir', read: 'abierta' }[n.status])).join('; ')}.</p>` : '';
+  return `<h2>Notas</h2>${wait}${old}${mine}`;
+}
+async function readNote(ts) {
+  const n = await flufli.openNote(ts);
+  if (!n) return toast('Podrás abrirla en el descanso');
+  $('rdFrom').textContent = `Nota de ${n.from}`;
+  $('rdWhen').textContent = new Date(n.ts).toLocaleString('es', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  $('rdNote').innerHTML = noteHTML(n, 360);
+  $('reader').dataset.ts = ts;
+  if (!$('reader').open) $('reader').showModal();
+}
 const toggle = (k, on, text) => `<label class="check"><input type="checkbox" data-check-set="${k}"${on ? ' checked' : ''}> ${text}</label>`;
 const clock = (t) => { const s = Math.max(0, Math.ceil((t - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const ends = (f) => `<span data-ends="${f.endsAt}"></span>`;
@@ -229,13 +248,13 @@ function render(force) {
   const ready = update && update.state === 'ready' && !session;
   $('update').hidden = !ready;
   if (ready) $('update').firstElementChild.textContent = `La versión ${update.version} está lista`;
-  $('tabs').innerHTML = Object.entries(TABS).map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${t}</button>`).join('');
+  $('tabs').innerHTML = Object.entries(TABS).map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${t}${k === 'juntos' && mail.in.some((n) => !n.read) ? '<i class="new" title="Tienes una nota"></i>' : ''}</button>`).join('');
   const html = views[tab]();
   // No redibuja el panel mientras escribes en él.
   const typing = $('panel').contains(document.activeElement) && document.activeElement.matches('input[type=text], input[type=number], input[type=range], select');
   if (force || (html !== $('panel').dataset.html && !typing)) {
     const active = document.activeElement, sel = active && $('panel').contains(active) &&
-      ['tab', 'item', 'kind', 'setid', 'prog', 'set', 'bell', 'play', 'month', 'num', 'room', 'checkSet'].map((a) => active.dataset[a] && `[data-${a.replace(/[A-Z]/, (c) => '-' + c.toLowerCase())}="${CSS.escape(active.dataset[a])}"]${active.dataset.v ? `[data-v="${active.dataset.v}"]` : ''}`).find(Boolean);
+      ['tab', 'item', 'kind', 'setid', 'prog', 'set', 'bell', 'play', 'month', 'num', 'room', 'mail', 'checkSet'].map((a) => active.dataset[a] && `[data-${a.replace(/[A-Z]/, (c) => '-' + c.toLowerCase())}="${CSS.escape(active.dataset[a])}"]${active.dataset.v ? `[data-v="${active.dataset.v}"]` : ''}`).find(Boolean);
     $('panel').innerHTML = html;
     $('panel').dataset.html = html;
     if (sel) $('panel').querySelector(sel)?.focus();
@@ -268,7 +287,8 @@ $('panel').addEventListener('click', (e) => {
     if (owns(it.id)) { trying = null; flufli.wear(it.id); }
     else trying = trying && trying.id === it.id ? null : it;
     render();
-  } else if (d.room) roomAction(d.room);
+  } else if (d.mail) readNote(Number(d.mail));
+  else if (d.room) roomAction(d.room);
   else if (d.kind) {
     kind = d.kind; trying = null;
     render(true);
@@ -290,8 +310,11 @@ async function roomAction(what) {
   if (what === 'copy') { flufli.copyCode(); toast('Código copiado'); }
   if (what === 'with') { Sound.stop(); flufli.startWith(); }
   if (what === 'cheer') toast((await flufli.cheer()) ? `Ánimos enviados a ${link.friend.name}` : 'Espera unos segundos antes de mandar más');
+  if (what === 'note') Editor.open(link.friend.name);
   if (what === 'leave') $('leave').showModal();
 }
+$('rdOk').onclick = () => $('reader').close();
+$('rdDel').onclick = () => { flufli.deleteNote(Number($('reader').dataset.ts)); $('reader').close(); };
 $('leaveNo').onclick = () => $('leave').close();
 $('leaveYes').onclick = () => { $('leave').close(); flufli.leaveRoom(); };
 $('streak').onclick = () => $('tabs').querySelector('[data-tab=calendario]').click();
@@ -394,9 +417,11 @@ function notice(list) {
 }
 flufli.onNotice(notice);
 flufli.onFriend((f) => { link = f; if (data) render(); });
+flufli.onNotes((m) => { mail = m; if (data) render(); });
+flufli.onCompose(() => { if (!link.friend) return; $('tabs').querySelector('[data-tab=juntos]').click(); Editor.open(link.friend.name); });
 flufli.onUpdate((u) => { update = u; if (data) render(); });
 $('update').lastElementChild.onclick = () => flufli.installUpdate();
 flufli.onSummary((s) => {
   if (s.minutes) toast(`${s.bonus ? '¡Programa completo! ' : ''}Has estudiado ${plural(s.minutes, 'minuto', 'minutos')} y ganado ${plural(s.earned, 'moneda', 'monedas')}`);
 });
-flufli.init().then((d) => { data = d; update = d.update; state = d.state; session = d.session; link = d.friend; render(true); notice(d.notices); });
+flufli.init().then((d) => { data = d; update = d.update; state = d.state; session = d.session; link = d.friend; mail = d.notes; render(true); notice(d.notices); });
