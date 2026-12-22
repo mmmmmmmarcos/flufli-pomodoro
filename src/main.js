@@ -18,6 +18,7 @@ const both = (ch, v) => { send(win, ch, v); send(pet, ch, v); };
 
 function publicState() {
   const { petPos, carryMs, ...s } = state;
+  s.setPrices = Object.fromEntries(core.SETS.map((x) => [x.id, core.setPrice(state, x)]));
   const sun = core.sunTimes(new Date(), ZONE);
   return { ...s, dark, sunset: +sun.set, sunrise: +sun.rise };
 }
@@ -182,7 +183,7 @@ const on = (ch, fn) => ipcMain.on(ch, (_e, ...a) => fn(...a));
 function wire() {
   ipcMain.handle('init', () => ({
     state: publicState(), session: session ? session.view() : null,
-    items: core.ITEMS, bells: core.BELLS,
+    items: core.ITEMS, sets: core.SETS, bells: core.BELLS,
     programs: core.PROGRAMS, version: app.getVersion(), update: updates.get(),
   }));
   on('set', (patch) => {
@@ -192,6 +193,7 @@ function wire() {
     changed();
   });
   ipcMain.handle('buy', (_e, id) => { const ok = core.buy(state, id); if (ok) changed(); return ok; });
+  ipcMain.handle('useSet', (_e, id) => { const ok = core.useSet(state, id); if (ok) changed(); return ok; });
   on('wear', (id) => { if (core.wear(state, id)) changed(); });
   on('addProgram', (p) => { core.addProgram(state, p || {}); changed(); });
   on('removeProgram', (id) => { core.removeProgram(state, id); changed(); });

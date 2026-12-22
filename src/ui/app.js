@@ -2,7 +2,12 @@ const $ = (id) => document.getElementById(id);
 const esc = clean;
 let data, state, update = null, session = null, tab = 'programas', trying = null, month = new Date(), drawn;
 const TABS = { programas: 'Programas', calendario: 'Calendario', tienda: 'Tienda', ajustes: 'Ajustes' };
-const KINDS = { head: 'Para la cabeza', eyes: 'Gafas', neck: 'Para el cuello', fur: 'Pelo' };
+const KINDS = { sets: 'Conjuntos', bg: 'Fondos', look: 'Caras', fur: 'Pelo', head: 'Cabeza', eyes: 'Gafas', neck: 'Cuello', back: 'Espalda' };
+let kind = 'sets';
+const itemById = (id) => data.items.find((i) => i.id === id);
+const owns = (id) => (id === 'foto' ? !!state.face : itemById(id).price === 0 || state.owned.includes(id));
+const outfit = (set) => Object.fromEntries(set.items.map((id) => [itemById(id).slot, id]));
+const wearsSet = (set) => set.items.every((id) => state.worn[itemById(id).slot] === id);
 
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const hours = (ms) => {
@@ -27,8 +32,13 @@ function room() {
   document.documentElement.classList.toggle('dark', state.dark);
   $('coinCount').textContent = state.coins;
   $('coins').title = plural(state.coins, 'moneda', 'monedas');
-  const worn = { ...state.worn };
-  if (trying) worn[trying.slot] = trying.id;
+  const worn = !trying ? state.worn : trying.items ? outfit(trying) : { ...state.worn, [trying.slot]: trying.id };
+  if (room.bg !== worn.bg) {
+    room.bg = worn.bg;
+    const plain = worn.bg === 'habitacion';
+    $('scene').innerHTML = plain ? '' : drawScene(worn.bg);
+    $('room').classList.toggle('themed', !plain);
+  }
   const mood = session ? (session.waiting ? 'happy' : session.phase === 'rest' || session.paused ? 'sleep' : 'ok') : 'ok';
   const k = JSON.stringify([state.face, worn, mood]);
   if (k !== drawn) { drawn = k; $('flufli').innerHTML = drawFlufli({ face: state.face, worn, mood }); }
@@ -36,13 +46,13 @@ function room() {
 
   let status, actions;
   if (trying) {
-    const lack = trying.price - state.coins;
+    const price = trying.items ? state.setPrices[trying.id] : trying.price, lack = price - state.coins;
     status = lack > 0 ? `${trying.name}: te faltan ${plural(lack, 'moneda', 'monedas')}` : `Probando: ${trying.name}`;
-    actions = `<button class="plain" data-do="untry">Quitar</button><button class="go" data-do="buy"${lack > 0 ? ' disabled' : ''}>Comprar por ${trying.price}</button>`;
+    actions = `<button class="plain" data-do="untry">Quitar</button><button class="go" data-do="buy"${lack > 0 ? ' disabled' : ''}>${price ? `Comprar por ${price}` : 'Poner conjunto'}</button>`;
   } else if (session) {
     const t = `${Math.floor(session.left / 60)}:${String(session.left % 60).padStart(2, '0')}`;
     status = session.waiting ? 'Haz clic en tu mascota para seguir' : `${session.paused ? 'En pausa, quedan' : session.phase === 'rest' ? 'Descansando, quedan' : 'Estudiando, quedan'} ${t}`;
-    actions = `<button class="plain" data-do="stop">Terminar</button>${session.waiting ? '' : `<button class="plain" data-do="pause">${session.paused ? 'Reanudar' : 'Pausar'}</button>`}<button class="go" data-do="hide">Ocultar ventana</button>`;
+    actions = `<button class="plain" data-do="stop">Terminar</button>${session.waiting ? '' : `<button class="plain" data-do="pause">${session.paused ? 'Reanudar' : 'Pausar'}</button>`}<button class="go" data-do="hide">Ocultar</button>`;
   } else {
     const p = chosen();
     status = `${p.name}: ${p.study} min de estudio y ${p.rest} de descanso`;
@@ -57,7 +67,7 @@ $('actions').addEventListener('click', async (e) => {
   else if (what === 'buy') {
     const it = trying;
     trying = null;
-    toast((await flufli.buy(it.id)) ? `${it.name} ya es de ${state.name}` : 'No tienes monedas suficientes');
+    toast((await (it.items ? flufli.useSet : flufli.buy)(it.id)) ? `${it.name} ya es de ${state.name}` : 'No tienes monedas suficientes');
     render();
   } else if (what) { Sound.stop(); flufli[what](); }
 });
@@ -99,11 +109,19 @@ const views = {
       ${Object.keys(H).length ? '' : '<p class="hint" style="margin-top:14px">Cada día que estudies aparecerá aquí una bola de pelo. Cuanto más estudies, más grande.</p>'}`;
   },
   tienda() {
-    return `<p class="hint">Ganas 1 moneda por minuto de estudio. Haz clic en algo para probárselo a ${esc(state.name)}.</p>` + Object.entries(KINDS).map(([slot, title]) =>
-      `<h2 style="margin-top:20px">${title}</h2><div class="shop">${data.items.filter((i) => i.slot === slot).map((i) => {
-        const own = state.owned.includes(i.id), worn = state.worn[slot] === i.id;
-        return `<button class="item${worn ? ' worn' : ''}${trying && trying.id === i.id ? ' trying' : ''}" data-item="${i.id}" aria-pressed="${worn}">${drawItem(i)}<span>${i.name}</span><small>${worn ? 'Lo lleva puesto' : own ? 'Poner' : `<span class="coin s"></span>${i.price}`}</small></button>`;
-      }).join('')}</div>`).join('');
+    const chips = `<div class="chips" role="group" aria-label="Secciones de la tienda">${Object.entries(KINDS).map(([k, t]) => `<button data-kind="${k}" aria-pressed="${k === kind}">${t}</button>`).join('')}</div>`;
+    const coin = (n) => `<span class="coin s"></span>${n}`;
+    if (kind === 'sets') return chips + `<p class="hint">Fondo, pelo, cara y dos complementos a juego, un 15 % más baratos que por separado. Si ya tienes algo, solo pagas el resto.</p>
+      <div class="sets">${data.sets.map((x) => {
+        const on = wearsSet(x), price = state.setPrices[x.id];
+        return `<button class="item set-card${on ? ' worn' : ''}${trying === x ? ' trying' : ''}" data-setid="${x.id}" aria-pressed="${on}"><div class="mini">${drawScene(outfit(x).bg, true)}${drawFlufli({ worn: outfit(x) })}</div><span>${x.name}</span><small>${on ? 'Puesto' : price ? coin(price) : 'Poner'}</small></button>`;
+      }).join('')}</div>`;
+    const tip = { bg: `El fondo se ve en esta ventana. Mientras estudias, ${esc(state.name)} sale sin fondo.`, look: 'Las gafas y los gorros se pueden combinar con cualquier cara, también con tu foto.' }[kind];
+    return chips + (tip ? `<p class="hint">${tip}</p>` : '') + `<div class="shop">${data.items.filter((i) => i.slot === kind).map((i) => {
+      const worn = state.worn[kind] === i.id;
+      const small = worn ? 'Puesto' : i.id === 'foto' && !state.face ? 'Elegir foto' : i.price === 0 ? 'Gratis' : owns(i.id) ? 'Poner' : coin(i.price);
+      return `<button class="item k-${kind}${worn ? ' worn' : ''}${trying && trying.id === i.id ? ' trying' : ''}" data-item="${i.id}" aria-pressed="${worn}">${drawItem(i, state.face)}<span>${i.name}</span><small>${small}</small></button>`;
+    }).join('')}</div>`;
   },
   ajustes() {
     const seg = (k, opts) => `<div class="seg">${opts.map(([v, t]) => `<button data-set="${k}" data-v="${v}" aria-pressed="${String(state[k]) === String(v)}">${t}</button>`).join('')}</div>`;
@@ -112,7 +130,7 @@ const views = {
     const hhmm = (t) => new Date(t).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
     return `<h2>Tu mascota</h2>
       <div class="set"><span>Nombre</span><input type="text" id="petName" maxlength="18" value="${esc(state.name)}" aria-label="Nombre de la mascota"></div>
-      <div class="set"><span>Cara</span><div class="row"><button class="plain" data-pick="photo">${state.face ? 'Cambiar foto' : 'Elegir foto'}</button>${state.face ? '<button class="plain" data-face="none">Volver a la cara original</button>' : ''}</div></div>
+      <div class="set"><span>Foto en la cara</span><div class="row"><button class="plain" data-pick="photo">${state.face ? 'Cambiar foto' : 'Elegir foto'}</button>${state.face ? '<button class="plain" data-face="none">Quitar foto</button>' : ''}</div><p class="hint">Hay más caras en la tienda, algunas gratis.</p></div>
       <div class="set"><span>Tamaño</span><div class="row">${seg('petSize', [[0.8, 'Pequeña'], [1, 'Normal'], [1.3, 'Grande']])}</div></div>
       <div class="set"><span>Posición</span><div class="row"><button class="plain" data-reset>Volver a la esquina</button></div><p class="hint">Se queda donde la sueltes. Por defecto, abajo a la izquierda.</p></div>
       <h2>Timbre</h2>
@@ -147,7 +165,7 @@ function render(force) {
   const typing = $('panel').contains(document.activeElement) && document.activeElement.matches('input');
   if (force || (html !== $('panel').dataset.html && !typing)) {
     const active = document.activeElement, sel = active && $('panel').contains(active) &&
-      ['tab', 'item', 'prog', 'set', 'bell', 'play', 'month'].map((a) => active.dataset[a] && `[data-${a}="${CSS.escape(active.dataset[a])}"]${active.dataset.v ? `[data-v="${active.dataset.v}"]` : ''}`).find(Boolean);
+      ['tab', 'item', 'kind', 'setid', 'prog', 'set', 'bell', 'play', 'month'].map((a) => active.dataset[a] && `[data-${a}="${CSS.escape(active.dataset[a])}"]${active.dataset.v ? `[data-v="${active.dataset.v}"]` : ''}`).find(Boolean);
     $('panel').innerHTML = html;
     $('panel').dataset.html = html;
     if (sel) $('panel').querySelector(sel)?.focus();
@@ -174,9 +192,19 @@ $('panel').addEventListener('click', (e) => {
   else if (d.del) flufli.removeProgram(d.del);
   else if (d.month) { month = new Date(month.getFullYear(), month.getMonth() + Number(d.month), 1); render(true); }
   else if (d.item) {
-    const it = data.items.find((i) => i.id === d.item);
-    if (state.owned.includes(it.id)) { trying = null; flufli.wear(it.id); }
+    const it = itemById(d.item);
+    if (it.id === 'foto' && !state.face) return pick('photo');
+    if (owns(it.id)) { trying = null; flufli.wear(it.id); }
     else trying = trying && trying.id === it.id ? null : it;
+    render();
+  } else if (d.kind) {
+    kind = d.kind; trying = null;
+    render(true);
+    $('panel').scrollTop = 0;
+  } else if (d.setid) {
+    const x = data.sets.find((y) => y.id === d.setid);
+    if (x.items.every(owns)) { trying = null; flufli.useSet(x.id); }
+    else trying = trying === x ? null : x;
     render();
   } else if (d.set) flufli.set({ [d.set]: d.set === 'petSize' ? Number(d.v) : d.v });
   else if (d.play) Sound.play(state[d.play], state.volume);

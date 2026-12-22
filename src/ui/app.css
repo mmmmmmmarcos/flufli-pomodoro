@@ -113,3 +113,28 @@ dialog .row { justify-content: flex-end; }
 #panel { scrollbar-color: var(--pom) transparent; scrollbar-width: thin; }
 #update { display: flex; align-items: center; justify-content: space-between; gap: 14px; background: var(--rug); padding: 10px 30px; font-weight: 600; }
 #update[hidden] { display: none; }
+
+/* Fondos, conjuntos y secciones de la tienda */
+#scene { position: absolute; inset: 0; }
+.scene { display: block; width: 100%; height: 100%; }
+.dark #scene { filter: brightness(.72); }
+.themed #window, .themed #floor, .themed #rug { display: none; }
+.themed #card { background: var(--paper); border-radius: 26px; width: calc(100% - 40px); margin-bottom: 20px; padding: 14px 16px 16px; }
+.themed #card #status { margin-bottom: 9px; }
+.chips { position: sticky; top: -24px; z-index: 2; background: var(--paper); display: flex; flex-wrap: wrap; gap: 5px; margin: -24px 0 6px; padding: 18px 0 10px; }
+.chips button { border: 2px solid var(--line); background: none; border-radius: 14px; padding: 4px 9px; font-size: 14px; font-weight: 600; }
+.chips button:hover { border-color: var(--pom); }
+.chips button[aria-pressed=true] { background: var(--pom); border-color: var(--pom); color: var(--pom-ink); }
+#panel .chips + .hint { margin-bottom: 14px; }
+.sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.set-card { padding: 7px 7px 11px; }
+.mini { position: relative; width: 100%; aspect-ratio: 5 / 6; border-radius: 14px; overflow: hidden; margin-bottom: 6px; }
+.item .mini svg { margin: 0; }
+.item .mini .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.item .mini .flufli { position: absolute; width: 60%; height: auto; left: 20%; bottom: 11%; }
+.set-card span { font: 700 16px/1.3 Grandstander; }
+.item.k-bg { padding: 5px 5px 9px; }
+.item.k-bg svg { width: 100%; height: 118px; border-radius: 13px; }
+.item.k-fur svg, .item.k-look svg { height: 90px; width: 104px; }
+.item.k-look svg { overflow: hidden; border-radius: 16px; }
+.item .flufli * { animation: none !important; }

@@ -27,15 +27,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await wait(400); await shot('1-programas');
   await w.click('[data-tab=calendario]'); await shot('2-calendario');
   await w.click('[data-tab=tienda]');
-  for (const i of ['gorrolana', 'bufanda']) { await w.click(`[data-item=${i}]`); await w.click('[data-do=buy]'); await wait(150); }
+  const shop = async (k) => { await w.click(`[data-kind=${k}]`); await wait(60); };
+  await shot('3a-conjuntos');
+  for (const [k, i] of [['head', 'gorrolana'], ['neck', 'bufanda']]) { await shop(k); await w.click(`[data-item=${i}]`); await w.click('[data-do=buy]'); await wait(150); }
   assert.equal(saved().coins, 440);
-  await w.click('[data-item=corona]'); await wait(200); await shot('3-tienda'); assert(await w.isDisabled('[data-do=buy]'));
+  await shop('head'); await w.click('[data-item=corona]'); await wait(200); await shot('3-tienda'); assert(await w.isDisabled('[data-do=buy]'));
+  for (const k of ['bg', 'look', 'fur', 'eyes', 'back']) { await shop(k); await w.evaluate(() => document.querySelector('#toast').classList.remove('on')); await wait(250); await shot('3-' + k); }
+  await shop('bg'); await w.click('[data-item=liso-rosa]'); await shop('look'); await w.click('[data-item=sonrisa]'); await wait(150);
+  assert.equal(saved().worn.bg, 'liso-rosa'); assert.equal(saved().worn.look, 'sonrisa'); assert.equal(saved().coins, 440); await shot('3b-liso');
+  await shop('sets'); for (const id of await w.$$eval('[data-setid]', (b) => b.map((x) => x.dataset.setid))) { await w.click(`[data-setid=${id}]`); await wait(120); await w.locator('#room').screenshot({ path: path.join(T, id + '.png') }); assert(await w.isDisabled('[data-do=buy]')); }
   await w.click('[data-tab=ajustes]');
   await w.fill('#petName', 'Pelusa'); await w.keyboard.press('Enter');
   let fc = w.waitForEvent('filechooser'); await w.click('[data-pick=photo]'); await (await fc).setFiles(FOTO);
   await w.waitForSelector('#crop[open]'); await wait(200); await shot('4-recorte'); await w.click('#cropOk'); await wait(300);
   fc = w.waitForEvent('filechooser'); await w.click('[data-pick=sound]'); await (await fc).setFiles(AUDIO); await wait(900);
-  assert.equal(saved().bellStudy, 'propio'); assert(saved().face.startsWith('data:image/webp')); assert.equal(saved().name, 'Pelusa');
+  assert.equal(saved().bellStudy, 'propio'); assert(saved().face.startsWith('data:image/webp')); assert.equal(saved().worn.look, 'foto'); assert.equal(saved().name, 'Pelusa');
   await w.click('[data-v=oscuro]'); await wait(300); await shot('5-ajustes-oscuro');
   await w.click('[data-tab=programas]');
   await w.fill('[name=name]', 'Prueba <b>'); await w.fill('[name=study]', '10'); await w.fill('[name=rest]', '5'); await w.fill('[name=blocks]', '2');

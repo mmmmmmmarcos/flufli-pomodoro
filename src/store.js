@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { defaults } = require('./core');
+const { defaults, migrate } = require('./core');
 
 // Se escribe en un archivo temporal y se renombra: un apagón no puede dejarlo a medias.
 module.exports = function openStore(dir) {
@@ -9,7 +9,7 @@ module.exports = function openStore(dir) {
   let state = defaults();
   try {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    state = { ...state, ...saved, worn: { ...state.worn, ...saved.worn } };
+    state = migrate({ ...state, v: 1, ...saved, worn: { ...state.worn, ...saved.worn } });
   } catch (e) {
     if (e.code !== 'ENOENT') {
       try { fs.copyFileSync(file, file + '.dañado-' + Date.now()); } catch {}

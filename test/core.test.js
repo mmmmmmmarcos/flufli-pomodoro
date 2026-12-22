@@ -79,3 +79,33 @@ test('un archivo dañado no impide abrir y se guarda copia', () => {
   assert.equal(openStore(d).state.coins, 5);
   assert.ok(fs.readdirSync(d).some((f) => f.includes('dañado')));
 });
+test('lo gratis se pone sin comprar y pelo, cara y fondo nunca quedan vacíos', () => {
+  const st = c.defaults();
+  assert.equal(c.wear(st, 'liso-rosa'), true); assert.equal(st.worn.bg, 'liso-rosa');
+  c.wear(st, 'liso-rosa'); assert.equal(st.worn.bg, 'habitacion');
+  assert.equal(c.buy(st, 'rosa'), false); assert.equal(c.wear(st, 'taller'), false);
+  assert.equal(c.wear(st, 'foto'), false);
+});
+test('conjuntos: solo se paga lo que falta, con descuento', () => {
+  const st = c.defaults(), set = c.SETS[0]; st.coins = 2000;
+  assert.equal(c.setPrice(st, set), 850);
+  c.buy(st, 'gorro-elfo'); c.applySettings(st, { face: 'data:image/png;x' });
+  st.worn.eyes = 'redondas';
+  assert.equal(c.useSet(st, set.id), true);
+  assert.equal(st.coins, 2000 - 160 - 714);
+  assert.equal(st.worn.eyes, null); assert.equal(st.worn.bg, 'taller'); assert.equal(st.worn.look, 'cara-elfo');
+  assert.equal(c.setPrice(st, set), 0); st.coins = 0; assert.equal(c.useSet(st, set.id), true);
+  assert.equal(c.useSet(st, c.SETS[1].id), false); assert.equal(st.worn.bg, 'taller');
+});
+test('catálogo coherente', () => {
+  const ids = c.ITEMS.map((i) => i.id); assert.equal(new Set(ids).size, ids.length);
+  for (const s of c.SETS) { const slots = s.items.map((id) => c.ITEMS.find((i) => i.id === id).slot); assert.equal(new Set(slots).size, 5); }
+});
+test('los datos de la 0.2.0 se conservan y se devuelven los colores comprados', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'flufli-'));
+  fs.writeFileSync(path.join(d, 'flufli.json'), JSON.stringify({ coins: 10, owned: ['menta', 'flor'], face: 'data:image/webp;x', worn: { head: 'flor', fur: 'menta', eyes: null, neck: null } }));
+  const s = openStore(d).state;
+  assert.equal(s.coins, 160); assert.deepEqual(s.owned, ['flor']);
+  assert.deepEqual([s.worn.fur, s.worn.look, s.worn.bg, s.worn.head], ['menta', 'foto', 'habitacion', 'flor']);
+  openStore(d); 
+});

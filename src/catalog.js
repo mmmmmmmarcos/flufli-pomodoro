@@ -1,0 +1,48 @@
+// Todo lo que hay en la tienda. price 0 = gratis desde el principio.
+// slot: cada hueco admite una sola cosa. fur, look y bg nunca se quedan vacíos.
+const BASE = { fur: 'lila', look: 'clasica', bg: 'habitacion' };
+const group = (slot, rows) => rows.map(([id, name, price]) => ({ id, slot, name, price }));
+const ITEMS = [
+  ...group('bg', [
+    ['habitacion', 'Habitación', 0], ['liso-rosa', 'Rosa', 0], ['liso-cielo', 'Cielo', 0], ['liso-lila', 'Lila', 0],
+    ['liso-menta', 'Menta', 0], ['liso-vainilla', 'Vainilla', 0], ['liso-coral', 'Coral', 0],
+    ['lunares', 'Lunares', 90], ['cuadros', 'Mantel de cuadros', 90], ['arcoiris', 'Arcoíris', 180],
+    ['atardecer', 'Atardecer en la playa', 250], ['cerezos', 'Cerezos en flor', 300],
+    ['taller', 'Taller de Papá Noel', 350], ['biblioteca', 'Biblioteca antigua', 350], ['bosque', 'Bosque de hadas', 350],
+    ['espacio', 'Paseo lunar', 350], ['oceano', 'Fondo del mar', 350], ['pasteleria', 'Pastelería', 350],
+  ]),
+  ...group('look', [
+    ['foto', 'Tu foto', 0], ['clasica', 'Clásica', 0], ['sonrisa', 'Sonriente', 0], ['timida', 'Tímida', 0], ['somnolienta', 'Somnolienta', 0],
+    ['guino', 'Guiño', 60], ['gato', 'Gatuna', 90], ['colmillo', 'Colmillitos', 90], ['enamorada', 'Enamorada', 110], ['estrellas', 'Emocionada', 140],
+    ['cara-elfo', 'Cara de elfo', 120], ['cara-lectora', 'Concentrada', 120], ['cara-hada', 'Cara de hada', 120],
+    ['cara-alien', 'Cara de alien', 120], ['cara-pez', 'Glu glu', 120], ['cara-golosa', 'Golosa', 120],
+  ]),
+  ...group('fur', [
+    ['lila', 'Lila', 0], ['rosa', 'Rosa', 0], ['cielo', 'Cielo', 0], ['menta', 'Menta', 0], ['melocoton', 'Melocotón', 0],
+    ['nube', 'Nube', 0], ['medianoche', 'Medianoche', 0],
+    ['pelo-elfo', 'Pelo de elfo', 220], ['pelo-buho', 'Plumón de búho', 220], ['pelo-musgo', 'Musgo con setas', 220],
+    ['pelo-galaxia', 'Galaxia', 220], ['pelo-marea', 'Marea', 220], ['pelo-algodon', 'Algodón de azúcar', 220],
+  ]),
+  ...group('head', [
+    ['flor', 'Margarita', 40], ['gorrolana', 'Gorro de lana', 90], ['navidad', 'Gorro de Navidad', 120], ['dormir', 'Gorro de dormir', 150],
+    ['gorro-elfo', 'Gorro de elfo', 160], ['boina', 'Boina', 160], ['corona-flores', 'Corona de flores', 160],
+    ['antenas', 'Antenas', 160], ['tiara-mar', 'Tiara de caracola', 160], ['cupcake', 'Gorro magdalena', 160],
+    ['birrete', 'Birrete', 300], ['chistera', 'Chistera', 450], ['corona', 'Corona', 1000],
+  ]),
+  ...group('eyes', [['redondas', 'Gafas redondas', 80], ['buceo', 'Gafas de buceo', 150], ['corazones', 'Gafas de corazones', 220]]),
+  ...group('neck', [
+    ['pajarita', 'Pajarita', 60], ['bufanda', 'Bufanda', 110], ['cuello-elfo', 'Cuello de elfo', 150], ['corbata', 'Corbata de cuadros', 150],
+    ['babero', 'Babero de galleta', 150], ['cascabel', 'Cascabel', 180],
+  ]),
+  ...group('back', [['alas', 'Alas de hada', 150], ['cohete', 'Mochila cohete', 150], ['capa', 'Capa', 200]]),
+];
+const SETS = [
+  { id: 'set-navidad', name: 'Elfo de Navidad', items: ['taller', 'pelo-elfo', 'cara-elfo', 'gorro-elfo', 'cuello-elfo'] },
+  { id: 'set-biblioteca', name: 'Búho de biblioteca', items: ['biblioteca', 'pelo-buho', 'cara-lectora', 'boina', 'corbata'] },
+  { id: 'set-bosque', name: 'Hada del bosque', items: ['bosque', 'pelo-musgo', 'cara-hada', 'corona-flores', 'alas'] },
+  { id: 'set-espacio', name: 'Viaje espacial', items: ['espacio', 'pelo-galaxia', 'cara-alien', 'antenas', 'cohete'] },
+  { id: 'set-oceano', name: 'Fondo del mar', items: ['oceano', 'pelo-marea', 'cara-pez', 'tiara-mar', 'buceo'] },
+  { id: 'set-dulce', name: 'Dulce obrador', items: ['pasteleria', 'pelo-algodon', 'cara-golosa', 'cupcake', 'babero'] },
+];
+const SET_DISCOUNT = 0.15;
+module.exports = { BASE, ITEMS, SETS, SET_DISCOUNT };

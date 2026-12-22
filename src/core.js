@@ -6,35 +6,19 @@ const PROGRAMS = [
   { id: 'profundo', name: 'Profundo', study: 90, rest: 20, blocks: 2 },
 ];
 
-// slot: dónde se lleva puesto. Cada hueco admite una sola cosa a la vez.
-const ITEMS = [
-  { id: 'flor', slot: 'head', name: 'Margarita', price: 40 },
-  { id: 'gorrolana', slot: 'head', name: 'Gorro de lana', price: 90 },
-  { id: 'navidad', slot: 'head', name: 'Gorro de Navidad', price: 120 },
-  { id: 'dormir', slot: 'head', name: 'Gorro de dormir', price: 150 },
-  { id: 'birrete', slot: 'head', name: 'Birrete', price: 300 },
-  { id: 'chistera', slot: 'head', name: 'Chistera', price: 450 },
-  { id: 'corona', slot: 'head', name: 'Corona', price: 1000 },
-  { id: 'redondas', slot: 'eyes', name: 'Gafas redondas', price: 80 },
-  { id: 'corazones', slot: 'eyes', name: 'Gafas de corazones', price: 220 },
-  { id: 'pajarita', slot: 'neck', name: 'Pajarita', price: 60 },
-  { id: 'bufanda', slot: 'neck', name: 'Bufanda', price: 110 },
-  { id: 'cascabel', slot: 'neck', name: 'Cascabel', price: 180 },
-  { id: 'menta', slot: 'fur', name: 'Pelo menta', price: 150 },
-  { id: 'melocoton', slot: 'fur', name: 'Pelo melocotón', price: 150 },
-  { id: 'nube', slot: 'fur', name: 'Pelo nube', price: 250 },
-  { id: 'medianoche', slot: 'fur', name: 'Pelo medianoche', price: 400 },
-];
+const { BASE, ITEMS, SETS, SET_DISCOUNT } = require('./catalog');
 const BELLS = ['campanita', 'marimba', 'cuco', 'digital', 'cuenco'];
 const MIN = 60000;
 
 const bonusFor = (p) => Math.round(p.study * p.blocks * 0.2);
 
+const emptyWorn = () => ({ head: null, eyes: null, neck: null, back: null, ...BASE });
 function defaults() {
   return {
+    v: 2,
     coins: 0, carryMs: 0, history: {}, name: 'Flufli', face: null,
     theme: 'auto', petSize: 1, petPos: null,
-    owned: [], worn: { head: null, eyes: null, neck: null, fur: null },
+    owned: [], worn: emptyWorn(),
     custom: [], programId: 'clasico',
     bellStudy: 'campanita', bellRest: 'marimba', volume: 0.6, customSound: null,
   };
@@ -65,19 +49,53 @@ function removeProgram(s, id) {
   if (s.programId === id) s.programId = PROGRAMS[0].id;
 }
 
+const item = (id) => ITEMS.find((i) => i.id === id);
+const owns = (s, id) => (id === 'foto' ? !!s.face : item(id).price === 0 || s.owned.includes(id));
+
 function buy(s, id) {
-  const it = ITEMS.find((i) => i.id === id);
-  if (!it || s.owned.includes(id) || s.coins < it.price) return false;
+  const it = item(id);
+  if (!it || owns(s, id) || s.coins < it.price) return false;
   s.coins -= it.price;
   s.owned.push(id);
   s.worn[it.slot] = id;
   return true;
 }
+/** Se pone, o se quita si ya lo llevaba (pelo, cara y fondo vuelven a los de siempre). */
 function wear(s, id) {
-  const it = ITEMS.find((i) => i.id === id);
-  if (!it || !s.owned.includes(id)) return false;
-  s.worn[it.slot] = s.worn[it.slot] === id ? null : id;
+  const it = item(id);
+  if (!it || !owns(s, id)) return false;
+  s.worn[it.slot] = s.worn[it.slot] === id ? BASE[it.slot] || null : id;
   return true;
+}
+
+/** Lo que cuesta completar un conjunto: solo se paga lo que falta, con descuento. */
+const setPrice = (s, set) =>
+  Math.round(set.items.filter((id) => !owns(s, id)).reduce((n, id) => n + item(id).price, 0) * (1 - SET_DISCOUNT));
+/** Compra lo que falte del conjunto y lo pone entero, quitando los complementos que no son suyos. */
+function useSet(s, id) {
+  const set = SETS.find((x) => x.id === id);
+  if (!set) return false;
+  const price = setPrice(s, set);
+  if (s.coins < price) return false;
+  s.coins -= price;
+  for (const i of set.items) if (!owns(s, i)) s.owned.push(i);
+  s.worn = { ...emptyWorn(), look: s.worn.look };
+  for (const i of set.items) s.worn[item(i).slot] = i;
+  return true;
+}
+
+// Datos de versiones anteriores.
+function migrate(s) {
+  if (s.v < 2) {
+    // Los colores lisos ahora son gratis: se devuelven las monedas a quien los compró.
+    const old = { menta: 150, melocoton: 150, nube: 250, medianoche: 400 };
+    for (const id of s.owned) s.coins += old[id] || 0;
+    s.owned = s.owned.filter((id) => !old[id]);
+    if (s.face) s.worn.look = 'foto';
+    s.v = 2;
+  }
+  for (const k of Object.keys(BASE)) if (!s.worn[k]) s.worn[k] = BASE[k];
+  return s;
 }
 
 // Solo se aceptan ajustes conocidos y con valores válidos.
@@ -85,7 +103,7 @@ function applySettings(s, patch) {
   const bell = (b) => BELLS.includes(b) || (b === 'propio' && s.customSound);
   const ok = {
     name: (v) => typeof v === 'string' && v.trim() && (s.name = v.trim().slice(0, 18)),
-    face: (v) => (v === null || (typeof v === 'string' && v.startsWith('data:image/') && v.length < 2e6)) && (s.face = v),
+    face: (v) => (v === null || (typeof v === 'string' && v.startsWith('data:image/') && v.length < 2e6)) && ((s.face = v), (s.worn.look = v ? 'foto' : s.worn.look === 'foto' ? BASE.look : s.worn.look)),
     theme: (v) => ['pastel', 'oscuro', 'auto'].includes(v) && (s.theme = v),
     petSize: (v) => [0.8, 1, 1.3].includes(v) && (s.petSize = v),
     bellStudy: (v) => bell(v) && (s.bellStudy = v),
@@ -201,6 +219,6 @@ function isDark(theme, now, zone) {
 }
 
 module.exports = {
-  PROGRAMS, ITEMS, BELLS, MIN, bonusFor, defaults, dayKey, allPrograms, findProgram,
+  PROGRAMS, ITEMS, SETS, owns, setPrice, useSet, migrate, BELLS, MIN, bonusFor, defaults, dayKey, allPrograms, findProgram,
   addProgram, removeProgram, buy, wear, applySettings, Session, sunTimes, isDark,
 };
