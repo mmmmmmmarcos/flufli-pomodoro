@@ -166,6 +166,10 @@ final class Reloj {
             .setCategory(channel.equals(TIMBRE) ? NotificationCompat.CATEGORY_ALARM : NotificationCompat.CATEGORY_STOPWATCH)
             .setPriority(channel.equals(TIMBRE) ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_LOW);
         if (s == null) return n.setContentTitle("Flufli").build();
+        // Flufli, como va vestido: contento al acabar, dormido al descansar o en pausa.
+        String mood = waiting(s) ? "happy" : phase.equals("rest") || s.optBoolean("paused") ? "sleep" : "ok";
+        android.graphics.Bitmap face = android.graphics.BitmapFactory.decodeFile(new java.io.File(c.getFilesDir(), "cara-" + mood + ".png").getPath());
+        if (face != null) n.setLargeIcon(face);
         int done = s.optInt("done"), blocks = s.optInt("blocks");
         switch (phase) {
             case "studyDone": n.setContentTitle("¡A descansar!").setContentText("Bloque " + done + " de " + blocks + " terminado").addAction(0, "Empezar el descanso", broadcast(c, RelojReceiver.SEGUIR)); break;

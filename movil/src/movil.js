@@ -87,6 +87,28 @@ async function catchUp() {
   if (events.length || engine.session) sync(engine.session);
 }
 
+/* ---------- Flufli en la notificación ---------- */
+let faceKey = '';
+/** Guarda tres dibujos de la mascota tal como va vestida: estudiando, dormida y contenta. Reloj.java elige cuál enseña. */
+async function faces() {
+  const { face, worn } = store.state, k = JSON.stringify([face, worn]);
+  if (k === faceKey) return;
+  try {
+    for (const mood of ['ok', 'sleep', 'happy']) {
+      const box = document.createElement('div');
+      box.innerHTML = drawFlufli({ face, worn, mood, uid: 'aviso' });
+      const svg = box.firstElementChild, img = new Image(), c = document.createElement('canvas');
+      svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); svg.setAttribute('width', 256); svg.setAttribute('height', 256);
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+      await img.decode();
+      c.width = c.height = 256;
+      c.getContext('2d').drawImage(img, 0, 0, 256, 256);
+      await Nativo.writeFile({ name: `cara-${mood}.png`, text: c.toDataURL('image/png') });
+    }
+    faceKey = k;
+  } catch (e) { console.error('Dibujo de la notificación:', e.message); } // sin dibujo, la notificación sale igual
+}
+
 /* ---------- Pantalla de estudio ---------- */
 let zoomK = 1;
 function layout() {
@@ -204,7 +226,7 @@ const host = {
   readSound: () => read('timbre-propio.txt'),
   updates: { get: () => null, check: nothing },
 };
-const starting = (name) => async () => { await firstTime(); await engine.calls[name](); };
+const starting = (name) => async () => { await firstTime(); await faces(); await engine.calls[name](); };
 window.flufli = bridge('win', {
   init: () => engine.calls.init('win'), backup: backupAction, start: starting('start'), startWith: starting('startWith'),
   hide: () => studying(true), set(p) { engine.calls.set(p); keepOn(); },

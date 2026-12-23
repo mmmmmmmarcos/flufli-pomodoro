@@ -51,6 +51,7 @@ function fake(seed) { // la parte nativa, en memoria del navegador
     await p.tap('[data-do=start]'); await p.waitForSelector('#guia[open]'); await shot('4-guia'); await p.tap('#guia .go');
     await p.waitForSelector('#mascota'); const pet = p.frameLocator('#mascota'); await pet.locator('svg .body').first().waitFor(); await wait(1500);
     await shot('5-estudio');
+    for (const m of ['ok', 'sleep', 'happy']) { const c = await p.evaluate((x) => localStorage.getItem(`archivo:cara-${x}.png`), m); assert(c && c.length > 9000, 'falta el dibujo de la notificación'); fs.writeFileSync(path.join(OUT, `cara-${m}.png`), Buffer.from(c.split(',')[1], 'base64')); }
     const clock = async () => (await pet.locator('#clock').textContent()).trim();
     assert.match(await clock(), /^09:5\d$/);
     // Dormido: acaba el estudio, se pulsa «Seguir» en la notificación dos minutos después, y se vuelve a abrir.

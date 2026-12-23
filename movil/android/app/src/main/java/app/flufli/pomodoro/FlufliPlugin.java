@@ -64,6 +64,7 @@ public class FlufliPlugin extends Plugin {
         try {
             File f = file(call);
             String t = call.getString("text", "");
+            if (f.getName().endsWith(".png")) { put(f, Base64.decode(t.substring(t.indexOf(',') + 1), Base64.DEFAULT)); call.resolve(); return; }
             put(f, t.getBytes(StandardCharsets.UTF_8));
             if (f.getName().equals("timbre-propio.txt")) put(new File(f.getParentFile(), "timbre-propio.bin"), Base64.decode(t.substring(t.indexOf(',') + 1), Base64.DEFAULT));
             call.resolve();
