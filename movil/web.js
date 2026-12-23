@@ -34,7 +34,7 @@ for (const f of ['mascota.js', 'mascota.css', 'movil.css']) fs.copyFileSync(at('
 require('esbuild').buildSync({
   entryPoints: [at('src/movil.js')], outfile: at('www/movil.js'), bundle: true, platform: 'browser', target: 'chrome100', legalComments: 'none', charset: 'utf8',
   inject: [at('src/buffer.js')], define: { global: 'globalThis' },
-  alias: { crypto: at('src/crypto.js'), fs: at('src/vacio.js'), path: at('src/vacio.js') },
+  alias: { crypto: at('src/crypto.js'), fs: at('src/vacio.js'), path: at('src/vacio.js'), mqtt: at('src/mqtt.js') },
   nodePaths: [at('node_modules')], logLevel: 'warning',
 });
 let js = fs.readFileSync(at('www/movil.js'), 'utf8');

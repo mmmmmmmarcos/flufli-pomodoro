@@ -25,6 +25,7 @@ jobs:
           npm test
           npm run web
           npm run test:pantallas
+          node test/juntos.js
       - name: Juntos entre ordenador y móvil, por internet
         run: node movil/test/red.js
       - name: Compilar

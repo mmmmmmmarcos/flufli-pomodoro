@@ -1,0 +1,37 @@
+// La interfaz del móvil y un «ordenador» se conectan de verdad por un servidor local: npm run web && node test/juntos.js
+const { chromium } = require('../../node_modules/playwright-core'), { WebSocketServer, createWebSocketStream } = require('ws'), { Aedes } = require('aedes');
+const http = require('http'), fs = require('fs'), path = require('path'), net = require('net'), assert = require('assert');
+const t = require('../../src/together'), { defaults } = require('../../src/core');
+const WWW = path.join(__dirname, '../www'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const listen = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(s.address().port)));
+async function until(what, fn) { for (let i = 0; i < 100; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error('No llega: ' + what); }
+(async () => {
+  const broker = await Aedes.createBroker(), tcp = await listen(net.createServer(broker.handle)), hs = http.createServer();
+  new WebSocketServer({ server: hs, handleProtocols: () => 'mqtt' }).on('connection', (w) => broker.handle(createWebSocketStream(w)));
+  const wsp = await listen(hs);
+  const port = await listen(http.createServer((q, r) => { const f = path.join(WWW, q.url === '/' ? 'index.html' : q.url); if (!fs.existsSync(f)) { r.writeHead(204); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f)); }));
+  const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] }), errs = [];
+  const p = await b.newPage({ viewport: { width: 1200, height: 780 } });
+  p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+  await p.addInitScript((url) => {
+    if (window !== top) return;
+    window.FLUFLI_BROKERS = [url];
+    const K = 'archivo:', nada = async () => ({});
+    window.FlufliNativo = { readFile: async ({ name }) => ({ text: localStorage.getItem(K + name) }), writeFile: async ({ name, text }) => localStorage.setItem(K + name, text), sync: nada, drain: async () => ({ events: [] }), status: async () => ({ notifications: true, exact: true, battery: true }), keepOn: nada, theme: nada, addListener() {} };
+  }, `ws://127.0.0.1:${wsp}`);
+  const code = t.newCode(), seen = {}, notes = [];
+  const pc = t.connect({ code, id: 'pc', brokers: [`mqtt://127.0.0.1:${tcp}`], me: () => ({ name: 'Ordenador', worn: defaults().worn, decor: [], phase: 'idle', joint: { min: 600, at: 0 }, notes: true, level: 999, owned: [], got: [], read: [] }), onStatus() {}, onCheer() { seen.cheer = true; }, onFriend(f) { seen.friend = f; }, onNote(n) { notes.push(n); } });
+  await p.goto(`http://127.0.0.1:${port}/`); await p.waitForSelector('.prog'); await p.click('[data-tab=juntos]');
+  await p.fill('#joinForm input', t.showCode(code)); await p.click('#joinForm button');
+  await until('el móvil al ordenador', () => seen.friend); assert.equal(seen.friend.name, 'Flufli');
+  await until('el ordenador al móvil', async () => (await p.textContent('#panel')).includes('Ordenador'));
+  assert.equal(await p.evaluate(() => flufli.sendNote({ text: 'Hola', paper: 0 })), 'ok'); await until('la nota del móvil', () => notes.length); assert.equal(notes[0].text, 'Hola');
+  assert.equal(await p.evaluate(() => flufli.cheer()), true); await until('los ánimos', () => seen.cheer);
+  pc.sendNote({ ts: Date.now(), slot: 0, text: 'Mucha suerte', paper: 1 }); await until('la nota del ordenador', async () => (await p.evaluate(() => flufli.init())).notes.in.length === 1);
+  await p.reload(); await p.waitForSelector('.prog'); await p.click('[data-tab=juntos]'); await until('volver tras reabrir', async () => /Ordenador/.test(await p.textContent('#panel')));
+  await until('la conexión', async () => (await p.evaluate(() => flufli.init())).friend.connected);
+  // El otro sentido: el código se crea en el móvil.
+  await p.evaluate(() => flufli.leaveRoom()); await p.click('[data-room=create]'); await p.waitForSelector('.code span'); assert(t.parseCode(await p.textContent('.code span')));
+  await p.screenshot({ path: path.join(__dirname, '../resultados/juntos.png') }).catch(() => {});
+  assert.deepEqual(errs, []); console.log('TODO OK'); process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });
