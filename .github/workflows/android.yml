@@ -25,6 +25,8 @@ jobs:
           npm test
           npm run web
           npm run test:pantallas
+      - name: Juntos entre ordenador y móvil, por internet
+        run: node movil/test/red.js
       - name: Compilar
         working-directory: movil
         run: |
@@ -65,6 +67,12 @@ jobs:
           profile: ${{ matrix.perfil }}
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: node movil/test/emulador.js Flufli-prueba.apk
+      - name: Resumen de capturas en el registro
+        if: always()
+        run: |
+          sudo apt-get install -y -q imagemagick >/dev/null
+          cd movil/resultados && montage android-*.png -tile x1 -geometry x800+4+0 -background red ../hoja.jpg
+          convert ../hoja.jpg -quality 55 ../hoja.jpg; echo CAPTURAS; base64 -w 2000 ../hoja.jpg; echo FIN
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'emulador-${{ matrix.perfil }}', path: movil/resultados }
