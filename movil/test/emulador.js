@@ -29,6 +29,7 @@ const open = () => sh(`am start -W -n ${PKG}/app.flufli.pomodoro.MainActivity`);
   fs.mkdirSync(OUT, { recursive: true });
   adb('root'); await wait(3); adb('wait-for-device');
   adb('install', '-r', process.argv[2]);
+  sh('settings put global hide_error_dialogs 1; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS; am force-stop com.google.android.apps.nexuslauncher'); // a veces se cuelga el lanzador del emulador y su aviso tapa la app
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
   sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); adb('logcat', '-c');
   open();
