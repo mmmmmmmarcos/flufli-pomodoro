@@ -277,6 +277,7 @@ const views = {
       <p>Verás su mascota al lado de la tuya con su cuenta atrás, podréis mandaros ánimos y compartir una meta semanal.</p>
       <div class="pair"><div><h3>Empezar</h3><p class="hint">Crea un código y pásaselo a la otra persona.</p><button class="go" data-room="create">Crear código</button></div>
       <form id="joinForm"><h3>Ya tengo un código</h3><label class="f">Código<input type="text" name="code" placeholder="FLUFLI-…" autocomplete="off" spellcheck="false" required></label><button class="plain">Conectar</button></form></div>
+      ${data.mobile ? '<p class="hint">Si ya usas Juntos en el ordenador, desconéctalo allí antes de usarlo aquí: cada persona, un solo aparato.</p>' : ''}
       <p class="hint">Se comparte el nombre y el aspecto de tu mascota, en qué bloque estás y tus minutos de la semana. Va cifrado: solo lo puede leer quien tenga el código.</p>`;
     const f = link.friend, g = state.prog;
     const net = link.connected ? '' : '<p class="hint warn">Sin conexión ahora mismo. Se vuelve a intentar solo.</p>';

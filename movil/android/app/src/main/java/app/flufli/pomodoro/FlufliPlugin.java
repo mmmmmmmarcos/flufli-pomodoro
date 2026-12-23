@@ -103,6 +103,7 @@ public class FlufliPlugin extends Plugin {
         boolean dark = Boolean.TRUE.equals(call.getBoolean("dark", false));
         getActivity().runOnUiThread(() -> {
             WindowInsetsControllerCompat w = WindowCompat.getInsetsController(getActivity().getWindow(), getActivity().getWindow().getDecorView());
+            getActivity().getWindow().getDecorView().setBackgroundColor(android.graphics.Color.parseColor(dark ? "#2b2339" : "#dff1ea"));
             w.setAppearanceLightStatusBars(!dark);
             w.setAppearanceLightNavigationBars(!dark);
         });
