@@ -66,6 +66,7 @@ function buy(s, id) {
   return true;
 }
 const MAX_DECOR = 12;
+const SIZE = { min: 0.4, max: 2.5 };
 /** Coloca un mueble en su sitio de siempre, o lo recoge. false si ya no caben más. */
 function toggleDecor(s, it) {
   if (s.decor.some((d) => d.id === it.id)) { s.decor = s.decor.filter((d) => d.id !== it.id); return true; }
@@ -141,7 +142,7 @@ function applySettings(s, patch) {
     subjectId: (v) => (v === null || s.subjects.some((x) => x.id === v && !x.hidden)) && (s.subjectId = v),
     joint: (v) => Number.isFinite(v) && (s.joint = { min: int(v, 60, 6000), at: Date.now() }),
     theme: (v) => ['pastel', 'oscuro', 'auto'].includes(v) && (s.theme = v),
-    petSize: (v) => [0.8, 1, 1.3].includes(v) && (s.petSize = v),
+    petSize: (v) => Number.isFinite(v) && (s.petSize = Math.round(Math.min(SIZE.max, Math.max(SIZE.min, v)) * 100) / 100),
     bellStudy: (v) => bell(v) && (s.bellStudy = v),
     bellRest: (v) => bell(v) && (s.bellRest = v),
     volume: (v) => Number.isFinite(v) && (s.volume = Math.min(1, Math.max(0, v))),
@@ -228,6 +229,7 @@ class Session {
     return {
       phase: this.phase, paused: this.paused, waiting: this.waiting, canSwitch: this.canSwitch,
       left: Math.ceil(this.left / 1000), done: this.done, blocks: this.program.blocks,
+      total: (this.phase === 'rest' ? this.program.rest : this.program.study) * 60,
       program: this.program.name, programId: this.program.id,
       play: this.play, earned: this.earned, bonus: this.bonus || 0, minutes: Math.floor(this.studiedMs / MIN),
     };
@@ -266,6 +268,6 @@ function isDark(theme, now, zone) {
 }
 
 module.exports = {
-  moveDecor, MAX_DECOR, PROGRAMS, ITEMS, SETS, owns, setPrice, useSet, migrate, BELLS, MIN, bonusFor, defaults, dayKey, allPrograms, findProgram,
+  moveDecor, MAX_DECOR, SIZE, PROGRAMS, ITEMS, SETS, owns, setPrice, useSet, migrate, BELLS, MIN, bonusFor, defaults, dayKey, allPrograms, findProgram,
   addProgram, removeProgram, buy, wear, applySettings, Session, sunTimes, isDark,
 };

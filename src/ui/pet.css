@@ -1,31 +1,44 @@
 html, body { background: transparent; overflow: hidden; height: 100%; }
-#stage { width: 250px; height: 356px; position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
-#bubble { position: relative; background: var(--paper); border: 2.5px solid var(--line); border-radius: 22px; padding: 7px 18px 6px; text-align: center; margin-bottom: 9px; max-width: 236px; }
-#bubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 13px; height: 13px; margin-left: -7px; background: var(--paper); border: solid var(--line); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
-#clock { display: block; font: 700 31px/1.05 Grandstander; padding-top: 4px; white-space: nowrap; }
+/* La mascota se sienta encima de su reloj. Todo crece desde la esquina de abajo a la izquierda. */
+#stage { --k: 1; --lift: 0px; width: 250px; height: 330px; position: absolute; left: 0; bottom: 0; transform-origin: 0 100%; transform: scale(var(--k)); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+#bubble { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 122px; max-width: 240px; background: var(--paper); border: 2.5px solid var(--line); border-radius: 19px; padding: 5px 14px 8px; margin-top: -9px; margin-bottom: 1px; }
+#clock { font: 700 max(26px, calc(14px / var(--k)))/1 Grandstander; padding-top: .16em; white-space: nowrap; }
 #clock i { font-style: normal; display: inline-block; width: .64em; text-align: center; }
 #clock i.c { width: .34em; }
-#clock.words { font-size: 21px; }
-#label { font-size: 13px; color: var(--soft); display: block; }
-#swap { order: -1; font: 600 13px 'Nunito Sans'; color: var(--ink); background: var(--tint); border: 2px solid var(--line); border-radius: 14px; padding: 4px 12px; margin-bottom: 6px; cursor: pointer; }
+#clock.words { font-size: 18px; }
+#step { font: 700 max(12.5px, calc(8.5px / var(--k)))/1 'Nunito Sans'; color: var(--soft); white-space: nowrap; }
+#step:empty { display: none; }
+#bar { position: absolute; left: 15px; right: 15px; bottom: 3.5px; height: 3.5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+#bar b { display: block; height: 100%; border-radius: 3px; background: var(--go); }
+.resting #bar b { background: var(--pom); }
+/* Lo que dice y los botones van pegados a la cabeza: --lift es el hueco que deja el gorro. */
+#label { position: relative; z-index: 2; font: 600 13px/1.25 'Nunito Sans'; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 4px 11px; max-width: 236px; text-align: center; margin-bottom: calc(5px - var(--lift)); }
+.quiet #label { display: none; }
+.quiet #play:not([hidden]), .quiet #task:not([hidden]), .quiet #notice:not(:empty) { margin-bottom: calc(5px - var(--lift)); }
+#stage > #play, #stage > #task, #stage > #notice, #stage > #swap { position: relative; z-index: 2; }
+#swap { font: 600 13px 'Nunito Sans'; color: var(--ink); background: var(--tint); border: 2px solid var(--line); border-radius: 14px; padding: 4px 12px; margin-bottom: 5px; cursor: pointer; }
 #swap:hover { border-color: var(--pom); }
+#grip { position: absolute; left: 207px; bottom: 168px; width: calc(28px / var(--k)); height: calc(28px / var(--k)); min-width: 20px; min-height: 20px; max-width: 46px; max-height: 46px; padding: 5px; background: var(--paper); color: var(--soft); border: 2px solid var(--line); border-radius: 50%; cursor: nesw-resize; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 5; touch-action: none; }
+#grip svg { display: block; width: 100%; height: 100%; }
+.near #grip, .sizing #grip, #grip:focus-visible { opacity: 1; pointer-events: auto; }
+#grip:hover, .sizing #grip { color: var(--ink); border-color: var(--pom); }
 #pet { width: 190px; padding: 0; border: 0; background: none; cursor: grab; outline: none; pointer-events: none; }
 #pet svg .body, #pet .zone { pointer-events: auto; } /* zone no se mueve: los clics aciertan durante los gestos */
 #pet:active { cursor: grabbing; }
 #pet:focus-visible svg { outline: 3px solid var(--focus); outline-offset: -4px; border-radius: 40px; }
 .ringing #bubble { border-color: var(--go); }
-#notice { order: -1; background: var(--go); color: var(--go-ink); font: 700 13.5px/1.25 'Nunito Sans'; border-radius: 14px; padding: 6px 12px; margin-bottom: 6px; max-width: 236px; text-align: center; white-space: pre-line; pointer-events: none; }
+#notice { background: var(--go); color: var(--go-ink); font: 700 13.5px/1.25 'Nunito Sans'; border-radius: 14px; padding: 6px 12px; margin-bottom: 6px; max-width: 236px; text-align: center; white-space: pre-line; pointer-events: none; }
 #notice:empty { display: none; }
-#friend { position: absolute; left: 246px; bottom: 0; width: 138px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+#friend { position: absolute; left: 246px; bottom: 1px; width: 138px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 #friend[hidden] { display: none; }
 #friend * { pointer-events: none !important; }
 #fpet { width: 118px; }
-#fbubble { background: var(--paper); border: 2px solid var(--line); border-radius: 15px; padding: 4px 11px; text-align: center; margin-bottom: 6px; max-width: 136px; }
+#fbubble { background: var(--paper); border: 2px solid var(--line); border-radius: 15px; padding: 2px 11px 3px; text-align: center; margin-top: -9px; position: relative; max-width: 136px; }
 #fbubble strong { display: block; font: 700 18px/1.1 Grandstander; padding-top: 3px; }
 #fbubble span { display: block; font-size: 12px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Descanso */
-#play { order: -1; display: flex; gap: 6px; margin-bottom: 7px; align-items: center; }
+#play { display: flex; gap: 6px; margin-bottom: 7px; align-items: center; }
 #play[hidden] { display: none; }
 #play button { position: relative; background: var(--paper); border: 2px solid var(--line); border-radius: 15px; height: 42px; min-width: 42px; padding: 3px 5px; cursor: pointer; color: var(--ink); font: 700 13px/1 'Nunito Sans'; }
 #play button.t { padding: 0 13px; }
@@ -36,7 +49,7 @@ html, body { background: transparent; overflow: hidden; height: 100%; }
 #play .price { position: absolute; right: -4px; bottom: -6px; background: var(--coin); color: var(--coin-ink); border-radius: 9px; font-size: 11px; padding: 3px 5px; }
 #play .main { background: var(--go); color: var(--go-ink); border-color: var(--go-edge); }
 #notice:not(:empty) ~ #play { display: none; }
-#fx { position: absolute; left: 0; bottom: 0; width: 250px; height: 200px; pointer-events: none; }
+#fx { position: absolute; left: 0; bottom: 30px; width: 250px; height: 200px; pointer-events: none; }
 #fx > * { position: absolute; }
 #fx .h { width: 22px; animation: float 1.3s ease-out forwards; }
 #fx .food { width: 46px; left: 102px; top: 88px; animation: eat 2.2s ease-in forwards; }
@@ -47,7 +60,7 @@ html, body { background: transparent; overflow: hidden; height: 100%; }
 
 #play .mail { border-color: var(--go); animation: nudge 1.6s ease-in-out infinite; }
 @keyframes nudge { 0%, 70%, 100% { transform: none; } 80% { transform: rotate(-9deg) scale(1.08); } 90% { transform: rotate(9deg) scale(1.08); } }
-#letter { position: absolute; left: 24px; bottom: 5px; width: 202px; z-index: 4; animation: open .35s cubic-bezier(.3, 1.5, .6, 1); }
+#letter { position: absolute; left: 31px; bottom: 47px; width: 188px; z-index: 4; animation: open .35s cubic-bezier(.3, 1.5, .6, 1); }
 #letter[hidden] { display: none; }
 #letter .note { border-radius: 20px; outline: 4px solid var(--paper); }
 @keyframes open { from { transform: scale(.4) rotate(-8deg); opacity: 0; } }
@@ -88,7 +101,7 @@ html, body { background: transparent; overflow: hidden; height: 100%; }
 @keyframes page { 0%, 84% { transform: none; opacity: 0; } 86% { transform: none; opacity: 1; } 97% { transform: scaleX(-1); opacity: 1; } 100% { transform: scaleX(-1); opacity: 0; } }
 
 /* Tarea en curso */
-#task { order: -1; display: flex; align-items: center; gap: 8px; max-width: 232px; background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 5px 12px 5px 8px; margin-bottom: 7px; font: 600 13px/1.25 'Nunito Sans'; color: var(--ink); cursor: pointer; text-align: left; }
+#task { display: flex; align-items: center; gap: 8px; max-width: 232px; background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 5px 12px 5px 8px; margin-bottom: 7px; font: 600 13px/1.25 'Nunito Sans'; color: var(--ink); cursor: pointer; text-align: left; }
 #task[hidden], #notice:not(:empty) ~ #task { display: none; }
 #task i { flex: none; width: 17px; height: 17px; border: 2.5px solid var(--pom); border-radius: 6px; }
 #task span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

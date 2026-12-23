@@ -309,7 +309,7 @@ const views = {
     return `<h2>Tu mascota</h2>
       <div class="set"><span>Nombre</span><input type="text" id="petName" maxlength="18" value="${esc(state.name)}" aria-label="Nombre de la mascota"></div>
       <div class="set"><span>Foto en la cara</span><div class="row"><button class="plain" data-pick="photo">${state.face ? 'Cambiar foto' : 'Elegir foto'}</button>${state.face ? '<button class="plain" data-face="none">Quitar foto</button>' : ''}</div><p class="hint">Hay más caras en la tienda, algunas gratis.</p></div>
-      <div class="set"><span>Tamaño</span><div class="row">${seg('petSize', [[0.8, 'Pequeña'], [1, 'Normal'], [1.3, 'Grande']])}</div></div>
+      <div class="set"><span>Tamaño</span><div class="row size"><input type="range" id="petSize" min="0.4" max="2.5" step="0.05" value="${state.petSize}" aria-label="Tamaño de la mascota flotante"><output>${Math.round(state.petSize * 100)} %</output><button class="plain" data-set="petSize" data-v="1"${state.petSize === 1 ? ' disabled' : ''}>Normal</button></div><p class="hint">También puedes tirar de la esquina que sale al pasar el ratón por la mascota flotante, o usar Ctrl y la rueda encima de ella.</p></div>
       <div class="set"><span>Mientras estudias</span><div class="row">${toggle('lively', state.lively, 'Que haga algún gesto de vez en cuando')}</div><p class="hint">Lee, mira alrededor o se estira cada pocos minutos, sin ruido. Si lo quitas, solo se mueve cuando le tocas.</p></div>
       <div class="set"><span>Posición</span><div class="row"><button class="plain" data-reset>Volver a la esquina</button></div><p class="hint">Se queda donde la sueltes. Por defecto, abajo a la izquierda.</p></div>
       <h2>Timbre</h2>
@@ -527,9 +527,11 @@ $('panel').addEventListener('change', (e) => {
   if (t.dataset.task) flufli.study('toggleTask', t.dataset.task);
   if ('ambient' in t.dataset) { flufli.set({ ambient: t.value }); hear(t.value !== 'no', t.value); }
   if (t.id === 'ambVol') { flufli.set({ ambientVolume: Number(t.value) }); if (hearing) Ambient.set(Ambient.playing(), Number(t.value)); }
+  if (t.id === 'petSize') flufli.set({ petSize: Number(t.value) });
   if (t.dataset.bell) { flufli.set({ [t.dataset.bell]: t.value }); Sound.play(t.value, state.volume); }
 });
 $('panel').addEventListener('keydown', (e) => { if (e.target.id === 'petName' && e.key === 'Enter') e.target.blur(); });
+$('panel').addEventListener('input', (e) => { if (e.target.id === 'petSize') { e.target.nextElementSibling.textContent = `${Math.round(e.target.value * 100)} %`; flufli.set({ petSize: Number(e.target.value) }); } });
 $('panel').addEventListener('focusout', () => setTimeout(render));
 
 /* ---------- Archivos ---------- */

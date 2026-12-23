@@ -43,3 +43,6 @@ test('muebles: comprar coloca, repetir recoge, y no se salen de la habitación',
   const f = require('../src/together').clean({ ts: 1, decor: [{ id: 'gatito', x: 'a', y: 999 }, { id: 'corona' }, null, { id: '__proto__' }] }); assert.deepEqual(f.decor, [{ id: 'gatito', x: 2, y: 78 }]);
   const g = require('../src/gifts'), t = c.defaults(); g.accept(t, 'tipi'); g.wear(t, 'tipi'); g.wear(t, 'tipi'); assert.equal(t.decor.length, 1); assert.equal(t.worn.mueble, undefined);
 });
+test('tamaño libre dentro de los límites', () => {
+  const s = c.defaults(); for (const [v, r] of [[1.234, 1.23], [9, 2.5], [0.01, 0.4], [NaN, 0.4], ['2', 0.4]]) { c.applySettings(s, { petSize: v }); assert.equal(s.petSize, r); }
+});

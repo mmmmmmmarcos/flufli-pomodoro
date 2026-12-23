@@ -1,15 +1,17 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src data:; style-src 'self' 'unsafe-inline'"><title>Flufli</title>
 <link rel="stylesheet" href="base.css"><link rel="stylesheet" href="note.css"><link rel="stylesheet" href="pet.css"></head>
 <body><div id="stage">
-  <div id="bubble" class="hit" role="timer"><strong id="clock"></strong><span id="label"></span></div>
-  <button id="swap" class="hit" hidden>Cambiar programa</button>
   <div id="notice" role="status"></div>
   <button id="task" class="hit" hidden></button>
   <div id="play" hidden></div>
+  <button id="swap" class="hit" hidden>Cambiar programa</button>
+  <span id="label"></span>
   <button id="pet" aria-label="Flufli"></button>
+  <div id="bubble" class="hit" role="timer"><span id="step"></span><strong id="clock"></strong><i id="bar"><b></b></i></div>
+  <button id="grip" class="hit" aria-label="Cambiar el tamaño" title="Arrastra para cambiar el tamaño"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h11v11M20 4L6 18M4 11v9h9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <div id="fx" aria-hidden="true"></div>
   <div id="letter" class="hit" hidden></div>
   <button id="ball" class="hit" hidden aria-label="Pelota"></button>
-  <div id="friend" hidden><div id="fbubble"><strong></strong><span></span></div><div id="fpet"></div></div>
+  <div id="friend" hidden><div id="fpet"></div><div id="fbubble"><strong></strong><span></span></div></div>
 </div>
 <script src="mascot.js"></script><script src="scenes.js"></script><script src="furniture.js"></script><script src="sounds.js"></script><script src="note.js"></script><script src="play.js"></script><script src="ambient.js"></script><script src="acts.js"></script><script src="pet.js"></script></body></html>

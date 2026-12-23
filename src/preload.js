@@ -32,6 +32,10 @@ contextBridge.exposeInMainWorld('flufli', {
   pause: () => ipcRenderer.send('pause'),
   stop: () => ipcRenderer.send('stop'),
   interact: (kind, arg) => ipcRenderer.invoke('interact', kind, arg),
+  sizeDown: () => ipcRenderer.send('sizeDown'),
+  sizeUp: () => ipcRenderer.send('sizeUp'),
+  sizeBy: (f) => ipcRenderer.send('sizeBy', f),
+  petZoom: (on) => ipcRenderer.send('petZoom', on),
   petDown: () => ipcRenderer.send('petDown'),
   petUp: (cancel) => ipcRenderer.send('petUp', cancel),
   petClick: () => ipcRenderer.send('petClick'),
@@ -39,5 +43,5 @@ contextBridge.exposeInMainWorld('flufli', {
   petHover: (over) => ipcRenderer.send('petHover', over),
   onState: on('state'), onSession: on('session'), onRing: on('ring'), onHush: on('hush'),
   onReact: on('react'), onSummary: on('summary'), onUpdate: on('update'),
-  onFriend: on('friend'), onNotes: on('notes'), onCompose: on('compose'), onNotice: on('notice'),
+  onFriend: on('friend'), onScale: on('scale'), onNotes: on('notes'), onCompose: on('compose'), onNotice: on('notice'),
 });

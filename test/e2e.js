@@ -62,9 +62,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const box = await p.locator('#pet').boundingBox();
   const drag = async (dx, dy) => { await cur(100, 600); await p.mouse.move(box.x + 95, box.y + 130); await p.mouse.down(); await wait(60); await cur(100 + dx, 600 + dy); await wait(150); await p.mouse.up(); await wait(150); return saved().petPos; };
   const wa = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workArea);
-  const y0 = wa.y + wa.height - 356 - 200;
-  assert.deepEqual(await drag(300, -200), { x: wa.x + 300, y: y0 });
-  assert.deepEqual(await drag(5000, 0), { x: wa.x + wa.width - 250, y: y0 }); // no se puede perder fuera de la pantalla
+  const b0 = wa.y + wa.height - 200; // se guarda la altura de los pies
+  assert.deepEqual(await drag(300, -200), { x: wa.x + 300, b: b0 });
+  assert.deepEqual(await drag(5000, 0), { x: wa.x + wa.width - 250, b: b0 }); // no se puede perder fuera de la pantalla
   assert.equal(await p.textContent('#clock'), '¡Completado!');
   await p.mouse.move(box.x + 95, box.y + 130); await p.mouse.down(); await p.mouse.up(); await wait(700);
   console.log('fin', JSON.stringify(await visible())); await shot('11-resumen');

@@ -17,7 +17,7 @@ const { LEVEL } = require('./catalog');
 
 if (process.env.FLUFLI_DATA) app.setPath('userData', process.env.FLUFLI_DATA);
 const SPEED = app.isPackaged ? 1 : Number(process.env.FLUFLI_SPEED) || 1; // solo para probar rápido
-const BASE = { w: 250, h: 356, friend: 140 };
+const BASE = { w: 250, h: 330, friend: 140 };
 const AMBIENTS = { no: 'Ninguno', auto: 'A juego con el fondo', lluvia: 'Lluvia', chimenea: 'Chimenea', bosque: 'Bosque', olas: 'Olas', noche: 'Noche de verano', marron: 'Ruido suave' };
 const BROKERS = !app.isPackaged && process.env.FLUFLI_BROKERS ? process.env.FLUFLI_BROKERS.split(',') : undefined;
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -276,20 +276,31 @@ function showWindow() {
 }
 
 /* ---------- Mascota flotante ---------- */
-const petSize = () => ({ width: Math.round((BASE.w + (petFriend() ? BASE.friend : 0)) * state.petSize), height: Math.round(BASE.h * state.petSize) });
+let zoomed = false; // al leer una nota o jugar, una mascota pequeña crece un momento
+const petScale = () => (zoomed ? Math.max(1, state.petSize) : state.petSize);
+const petSize = (k = petScale()) => ({ width: Math.round((BASE.w + (petFriend() ? BASE.friend : 0)) * k), height: Math.round(BASE.h * k) });
+/** La posición se guarda por la esquina de abajo a la izquierda: al cambiar de tamaño, los pies no se mueven. */
 function petBounds(pos) {
   const size = petSize();
+  const b = pos && (Number.isFinite(pos.b) ? pos.b : pos.y + 356 * state.petSize); // antes se guardaba la de arriba
   const area = pos
-    ? screen.getDisplayNearestPoint({ x: Math.round(pos.x + size.width / 2), y: Math.round(pos.y + size.height / 2) }).workArea
+    ? screen.getDisplayNearestPoint({ x: Math.round(pos.x + size.width / 2), y: Math.round(b - size.height / 2) }).workArea
     : screen.getPrimaryDisplay().workArea;
-  const p = pos || { x: area.x, y: area.y + area.height - size.height };
+  const p = pos ? { x: pos.x, y: b - size.height } : { x: area.x, y: area.y + area.height - size.height };
   return {
-    x: Math.round(Math.min(Math.max(p.x, area.x), area.x + area.width - size.width)),
+    x: Math.round(Math.max(area.x, Math.min(p.x, area.x + area.width - size.width))),
     y: Math.round(Math.min(Math.max(p.y, area.y), area.y + area.height - size.height)),
     ...size,
   };
 }
 const placePet = () => { if (pet) pet.setBounds(petBounds(state.petPos)); };
+function setSize(k) {
+  const was = state.petSize;
+  core.applySettings(state, { petSize: k });
+  if (was === state.petSize) return;
+  placePet();
+  send(pet, 'scale', petScale());
+}
 
 function createPet() {
   pet = new BrowserWindow({
@@ -321,6 +332,7 @@ function startSession(withFriend) {
   } else session = new core.Session(state, core.findProgram(state, state.programId));
   beside = petFriend();
   last = Date.now();
+  zoomed = false;
   createPet();
   pushSession();
   tellExam();
@@ -374,6 +386,7 @@ function petMenu(onlyPrograms) {
     ...(friendOnline() ? [{ label: `Mandar ánimos a ${state.friend.name}`, click: cheer }] : []),
     ...(state.friend && state.friend.notes ? [{ label: `Escribir una nota a ${state.friend.name}`, click: () => { showWindow(); send(win, 'compose'); } }] : []),
     ...(state.subjects.some((x) => !x.hidden) ? [{ label: 'Asignatura', submenu: [{ id: null, name: 'Ninguna en concreto' }, ...state.subjects.filter((x) => !x.hidden)].map((x) => ({ label: x.name, type: 'radio', checked: x.id === state.subjectId, click: () => { state.subjectId = x.id; changed(); pushSession(); } })) }] : []),
+    { label: 'Tamaño', submenu: [['Mini', 0.5], ['Pequeña', 0.75], ['Normal', 1], ['Grande', 1.5], ['Enorme', 2.2]].map(([label, k]) => ({ label, type: 'checkbox', checked: state.petSize === k, click: () => { setSize(k); changed(); } })) },
     { label: 'Sonido de ambiente', submenu: Object.entries(AMBIENTS).map(([k, t]) => ({ label: t, type: 'radio', checked: k === state.ambient, click: () => { core.applySettings(state, { ambient: k }); changed(); } })) },
     { label: 'Abrir la ventana', click: showWindow },
     { type: 'separator' },
@@ -415,7 +428,7 @@ function wire() {
     return {
     friend: JSON.parse(shownFriend || '{"linked":false}'), notices: main ? pending.splice(0) : [],
     notes: notesView(), snacks: bond.SNACKS, ideas: bond.IDEAS,
-    colors: study.COLORS, maxDecor: core.MAX_DECOR,
+    colors: study.COLORS, maxDecor: core.MAX_DECOR, scale: petScale(),
     state: publicState(), session: session ? session.view() : null,
     items: core.ITEMS, sets: core.SETS, bells: core.BELLS,
     programs: core.PROGRAMS, version: app.getVersion(), update: updates.get(),
@@ -424,7 +437,7 @@ function wire() {
   on('set', (patch) => {
     const size = state.petSize;
     core.applySettings(state, patch);
-    if (size !== state.petSize) placePet();
+    if (size !== state.petSize) { placePet(); send(pet, 'scale', petScale()); }
     changed();
     pushFriend();
   });
@@ -507,14 +520,45 @@ function wire() {
       pet.setBounds({ x: b.x + dx, y: b.y + dy, ...petSize() });
     }, 12);
   });
+  /* Tirador: mientras se arrastra, la ventana (transparente) ocupa ya el máximo y solo cambia el dibujo; así no parpadea. */
+  on('sizeDown', () => {
+    if (!pet) return;
+    endDrag();
+    const c = screen.getCursorScreenPoint(), now = pet.getBounds(), k0 = petScale(), big = petSize(core.SIZE.max), at = { x: 225, y: 185 };
+    drag = { size: k0, foot: { x: now.x, b: now.y + now.height } };
+    pet.setBounds({ x: now.x, y: now.y + now.height - big.height, ...big });
+    drag.timer = setInterval(() => {
+      const n = screen.getCursorScreenPoint(), k = k0 + ((n.x - c.x) * at.x - (n.y - c.y) * at.y) / (at.x ** 2 + at.y ** 2);
+      drag.size = Math.min(core.SIZE.max, Math.max(core.SIZE.min, k));
+      send(pet, 'scale', drag.size);
+    }, 12);
+  });
+  on('sizeUp', () => {
+    if (!drag || !drag.foot) return;
+    const { size, foot } = drag;
+    endDrag();
+    if (state.petPos || size !== state.petSize) state.petPos = state.petPos ? foot : null;
+    core.applySettings(state, { petSize: size });
+    placePet();
+    send(pet, 'scale', petScale());
+    changed();
+  });
+  let sizeSave;
+  on('sizeBy', (f) => {
+    if (!pet || drag || !Number.isFinite(f)) return;
+    setSize(state.petSize * Math.min(1.5, Math.max(0.6, f)));
+    clearTimeout(sizeSave);
+    sizeSave = setTimeout(changed, 500);
+  });
+  on('petZoom', (v) => { if (zoomed === !!v || !pet) return; zoomed = !!v; if (!drag) placePet(); send(pet, 'scale', petScale()); });
   on('petUp', (cancel) => {
-    if (!drag) return;
+    if (!drag || drag.foot) return;
     const moved = drag.moved;
     endDrag();
     if (moved && pet) {
       const { x, y } = pet.getBounds();
-      const b = petBounds({ x, y });
-      state.petPos = { x: b.x, y: b.y };
+      const b = petBounds({ x, b: y + petSize().height });
+      state.petPos = { x: b.x, b: b.y + b.height };
       placePet();
       store.save();
     } else if (!cancel) clickPet();

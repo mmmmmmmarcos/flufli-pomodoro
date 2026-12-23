@@ -349,3 +349,6 @@ tbody th { font-weight: 600; }
 .dark .visit .scene { filter: brightness(.72); }
 .visit .piece { cursor: default; pointer-events: none; }
 .visit .who { position: absolute; left: 50%; top: 66%; width: calc(var(--u) * 200); transform: translate(-50%, -92%); z-index: 2; }
+
+.size { flex-wrap: nowrap !important; }
+.size output { font-weight: 700; min-width: 52px; text-align: right; }

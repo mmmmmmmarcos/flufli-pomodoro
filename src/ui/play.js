@@ -25,6 +25,7 @@ const Play = (() => {
     const on = resting() && !game;
     if (view !== 'note' || !resting()) $('letter').hidden = true;
     if (!resting()) { view = 'menu'; caressed = false; if (game) stop(false); }
+    flufli.petZoom(!!game || view === 'note'); // con la mascota pequeña no se leería ni se podría jugar
     $('play').hidden = !on;
     if (!on) { shown = ''; return; }
     const d = done(), btn = (act, body, title, o = '') => `<button class="hit ${o.includes('txt') ? 't' : ''}${o.includes('main') ? ' main' : ''}${o.includes('mail') ? ' mail' : ''}" data-act="${act}" title="${title}" aria-label="${title}"${o.includes('off') ? ' disabled' : ''}>${body}</button>`;
@@ -44,7 +45,7 @@ const Play = (() => {
     if (['menu', 'snacks', 'idea'].includes(a)) { view = a; if (a === 'idea') newIdea(); }
     if (a === 'note') {
       const next = mail.in.find((n) => !n.read), n = next && (await flufli.openNote(next.ts));
-      if (n) { view = 'note'; from = n.from; gift = n.giftView ? n.ts : null; $('letter').innerHTML = noteHTML(n, 202); $('letter').hidden = false; joy(6000); }
+      if (n) { view = 'note'; from = n.from; gift = n.giftView ? n.ts : null; $('letter').innerHTML = noteHTML(n, 188); $('letter').hidden = false; joy(6000); }
     }
     if (a === 'wear') { flufli.wearGift(gift); gift = null; view = 'menu'; hearts(5); joy(5000); }
     if (a === 'other') newIdea();
@@ -70,7 +71,7 @@ const Play = (() => {
 
   /* Pelota: hay que darle antes de que toque el suelo. */
   function start() {
-    game = { x: 125, y: 90, vx: 30 + Math.random() * 30, vy: -120, score: 0, t: performance.now(), spin: 0 };
+    game = { x: 125, y: 80, vx: 30 + Math.random() * 30, vy: -120, score: 0, t: performance.now(), spin: 0 };
     $('ball').innerHTML = BALL;
     $('ball').hidden = false;
     flufli.petHover(true); // mientras se juega, la pelota se mueve bajo el ratón: la ventana recibe todos los clics
@@ -87,7 +88,7 @@ const Play = (() => {
     if (g.x < 25 || g.x > 225) { g.x = Math.min(225, Math.max(25, g.x)); g.vx *= -0.9; }
     if (g.y < 25) { g.y = 25; g.vy = Math.abs(g.vy) * 0.4; }
     $('ball').style.transform = `translate(${g.x}px,${g.y}px) rotate(${g.spin}deg)`;
-    if (g.y > 332) return stop(true);
+    if (g.y > 292) return stop(true);
     requestAnimationFrame(step);
   }
   function hit(dx) {
@@ -98,7 +99,7 @@ const Play = (() => {
     hop();
     window.render();
   }
-  $('ball').addEventListener('pointerdown', (e) => { const r = $('ball').getBoundingClientRect(); hit((e.clientX - r.left - r.width / 2) / state.petSize); });
+  $('ball').addEventListener('pointerdown', (e) => { const r = $('ball').getBoundingClientRect(); hit((e.clientX - r.left - r.width / 2) / scale); });
   $('ball').addEventListener('click', (e) => { if (e.detail === 0) hit(0); }); // teclado
   async function stop(report) {
     const n = game.score;
@@ -112,5 +113,7 @@ const Play = (() => {
     await flufli.interact('ball', n);
     if (n) notice([n > best ? `¡Nuevo récord! ${n} ${n === 1 ? 'toque' : 'toques'}` : `${n} ${n === 1 ? 'toque' : 'toques'}. Récord: ${best}`]);
   }
-  return { render, label, hearts, happy: () => !!game || Date.now() < joyUntil, playing: () => !!game, setup: (d) => { info = d; mail = d.notes; }, notes: (m) => { mail = m; if (resting()) window.render(); } };
+  /** true si no hay nada que explicar durante el descanso. */
+  const calm = () => !game && view === 'menu' && (caressed || !!done().caress);
+  return { render, label, calm, hearts, happy: () => !!game || Date.now() < joyUntil, playing: () => !!game, setup: (d) => { info = d; mail = d.notes; }, notes: (m) => { mail = m; if (resting()) window.render(); } };
 })();

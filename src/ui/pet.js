@@ -1,11 +1,18 @@
 let state, session, link = {}, drawn, drawnFriend, hopTimer, noticeTimer;
 
+/** Tamaño actual. Llega de la ventana, que es quien manda. */
+let scale = 1;
+function setScale(k) { scale = k; $('stage').style.setProperty('--k', k); }
+/** Hueco entre el borde del dibujo y lo más alto que lleve puesto: así los mensajes quedan pegados a la cabeza. */
+function measure() {
+  const b = $('pet').querySelector('.body').getBBox();
+  $('stage').style.setProperty('--lift', `${Math.max(0, Math.min(60, b.y * 0.95 - 3)).toFixed(1)}px`);
+}
 function draw() {
   const mood = !session ? 'ok' : session.waiting || Play.happy() ? 'happy' : session.phase === 'rest' || session.paused ? 'sleep' : Acts.mood() || 'ok';
   const key = JSON.stringify([state.face, state.worn, mood]);
-  if (key !== drawn) { drawn = key; $('pet').innerHTML = drawFlufli({ face: state.face, worn: state.worn, mood, book: true }); }
+  if (key !== drawn) { drawn = key; $('pet').innerHTML = drawFlufli({ face: state.face, worn: state.worn, mood, book: true }); measure(); }
   document.documentElement.classList.toggle('dark', state.dark);
-  $('stage').style.transform = `scale(${state.petSize})`;
 }
 function render() {
   if (!session) return;
@@ -19,6 +26,13 @@ function render() {
     studyDone: 'Haz clic en mí para empezar', restDone: `Haz clic en mí para el bloque ${s.done + 1}`,
     finished: `Has ganado ${s.earned} monedas`,
   }[s.phase];
+  const flow = !words && !s.paused;
+  $('step').textContent = words ? '' : s.phase === 'rest' ? 'descanso' : `${s.done + 1}/${s.blocks}`;
+  $('bar').hidden = !!words;
+  $('bar').firstElementChild.style.width = `${Math.max(0, Math.min(100, 100 - (s.left / s.total) * 100))}%`;
+  document.body.classList.toggle('resting', s.phase === 'rest');
+  // En marcha no hace falta decir nada: el reloj ya lo cuenta. Habla solo si tiene algo que decir.
+  document.body.classList.toggle('quiet', flow && (s.phase === 'study' ? !Acts.line() : Play.calm()));
   $('swap').hidden = !(s.waiting && s.canSwitch);
   $('pet').setAttribute('aria-label', `${state.name}. ${$('label').textContent}`);
   document.body.classList.toggle('ringing', s.waiting);
@@ -86,15 +100,30 @@ pet.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ')
 $('swap').addEventListener('click', () => flufli.petMenu(true));
 document.addEventListener('contextmenu', (e) => { e.preventDefault(); flufli.petMenu(false); });
 
+/* Tamaño: tirador de la esquina, o Ctrl y la rueda. */
+let sizing = false, sizedAt = 0;
+$('grip').addEventListener('pointerdown', (e) => { if (e.button) return; sizing = true; sizedAt = Date.now(); document.body.classList.add('sizing'); $('grip').setPointerCapture(e.pointerId); flufli.sizeDown(); });
+const sized = () => { if (!sizing) return; sizing = false; document.body.classList.remove('sizing'); flufli.sizeUp(); syncHover(); };
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, sized, true); // al crecer la ventana, el aviso puede llegar a otro elemento
+// Por si el «soltar» no llega: varios movimientos seguidos sin botón (uno suelto puede ser falso, por el cambio de ventana).
+let loose = 0;
+document.addEventListener('pointermove', (e) => { loose = sizing && !e.buttons ? loose + 1 : 0; if (loose > 3 && Date.now() - sizedAt > 500) sized(); }, true);
+$('grip').addEventListener('keydown', (e) => { const f = { ArrowUp: 1.08, ArrowRight: 1.08, ArrowDown: 1 / 1.08, ArrowLeft: 1 / 1.08 }[e.key]; if (f) { e.preventDefault(); flufli.sizeBy(f); } });
+document.addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); if (!sizing) flufli.sizeBy(e.deltaY < 0 ? 1.06 : 1 / 1.06); } }, { passive: false });
+let nearTimer;
+const near = () => { document.body.classList.add('near'); clearTimeout(nearTimer); nearTimer = setTimeout(() => { if (!sizing) document.body.classList.remove('near'); }, 1600); };
+
 let over = null, onPet = false;
 document.addEventListener('mouseleave', () => { onPet = false; });
 function syncHover() { over = null; }
 document.addEventListener('mousemove', (e) => {
-  const now = down || Play.playing() || !!e.target.closest('.hit, .body');
+  if (e.target.closest('.hit, .body')) near();
+  const now = down || sizing || Play.playing() || !!e.target.closest('.hit, .body');
   if (!down && !e.buttons && e.target.closest('#pet .body, #pet .zone')) { if (!onPet) { onPet = true; Acts.hover(); } } else onPet = false;
   if (now !== over) { over = now; flufli.petHover(now); }
 });
 
+flufli.onScale(setScale);
 flufli.onState((s) => { state = s; render(); });
 flufli.onSession((s) => { session = s; if (state) render(); });
 flufli.onRing((which) => Sound.ring(state[which], state.volume));
@@ -103,4 +132,4 @@ flufli.onReact((how) => (how === 'touch' && Acts.studying() ? Acts.touch() : hop
 flufli.onNotice(notice);
 flufli.onNotes(Play.notes);
 flufli.onFriend((f) => { link = f; friend(); });
-flufli.init().then((d) => { state = d.state; session = d.session; link = d.friend; Play.setup(d); render(); friend(); flufli.petHover(false); });
+flufli.init().then((d) => { state = d.state; session = d.session; link = d.friend; setScale(d.scale); Play.setup(d); render(); friend(); flufli.petHover(false); });
