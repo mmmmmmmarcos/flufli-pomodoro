@@ -309,23 +309,24 @@ const views = {
     return `<h2>Tu mascota</h2>
       <div class="set"><span>Nombre</span><input type="text" id="petName" maxlength="18" value="${esc(state.name)}" aria-label="Nombre de la mascota"></div>
       <div class="set"><span>Foto en la cara</span><div class="row"><button class="plain" data-pick="photo">${state.face ? 'Cambiar foto' : 'Elegir foto'}</button>${state.face ? '<button class="plain" data-face="none">Quitar foto</button>' : ''}</div><p class="hint">Hay más caras en la tienda, algunas gratis.</p></div>
-      <div class="set"><span>Tamaño</span><div class="row size"><input type="range" id="petSize" min="0.4" max="2.5" step="0.05" value="${state.petSize}" aria-label="Tamaño de la mascota flotante"><output>${Math.round(state.petSize * 100)} %</output><button class="plain" data-set="petSize" data-v="1"${state.petSize === 1 ? ' disabled' : ''}>Normal</button></div><p class="hint">También puedes tirar de la esquina que sale al pasar el ratón por la mascota flotante, o usar Ctrl y la rueda encima de ella.</p></div>
+      ${data.mobile ? '' : `<div class="set"><span>Tamaño</span><div class="row size"><input type="range" id="petSize" min="0.4" max="2.5" step="0.05" value="${state.petSize}" aria-label="Tamaño de la mascota flotante"><output>${Math.round(state.petSize * 100)} %</output><button class="plain" data-set="petSize" data-v="1"${state.petSize === 1 ? ' disabled' : ''}>Normal</button></div><p class="hint">También puedes tirar de la esquina que sale al pasar el ratón por la mascota flotante, o usar Ctrl y la rueda encima de ella.</p></div>`}
       <div class="set"><span>Mientras estudias</span><div class="row">${toggle('lively', state.lively, 'Que haga algún gesto de vez en cuando')}</div><p class="hint">Lee, mira alrededor o se estira cada pocos minutos, sin ruido. Si lo quitas, solo se mueve cuando le tocas.</p></div>
-      <div class="set"><span>Posición</span><div class="row"><button class="plain" data-reset>Volver a la esquina</button></div><p class="hint">Se queda donde la sueltes. Por defecto, abajo a la izquierda.</p></div>
+      ${data.mobile ? '' : `<div class="set"><span>Posición</span><div class="row"><button class="plain" data-reset>Volver a la esquina</button></div><p class="hint">Se queda donde la sueltes. Por defecto, abajo a la izquierda.</p></div>`}
       <h2>Timbre</h2>
       <div class="set"><span>Al acabar el estudio</span>${bell('bellStudy')}</div>
       <div class="set"><span>Al acabar el descanso</span>${bell('bellRest')}</div>
       <div class="set"><span>Tu sonido</span><div class="row"><button class="plain" data-pick="sound">${state.customSound ? 'Cambiar archivo' : 'Elegir archivo'}</button></div><p class="hint">Un audio de hasta 20 MB. Al añadirlo aparece en las dos listas de arriba.</p></div>
       <div class="set"><span>Volumen</span><input type="range" id="volume" min="0" max="1" step="0.05" value="${state.volume}" aria-label="Volumen"></div>
+      ${data.mobile ? mobileSettings() : ''}
       <h2>Sonido de ambiente</h2>
       <div class="set"><span>Mientras estudias</span><div class="row"><select data-ambient aria-label="Sonido de ambiente">${Object.entries(AMBIENTS).map(([k, t]) => `<option value="${k}"${state.ambient === k ? ' selected' : ''}>${t}</option>`).join('')}</select><button class="plain" data-hear${state.ambient === 'no' ? ' disabled' : ''}>${hearing ? 'Parar' : 'Escuchar'}</button></div><p class="hint">Se para solo en los descansos y en las pausas.</p></div>
       <div class="set"><span>Volumen</span><input type="range" id="ambVol" min="0.05" max="1" step="0.05" value="${state.ambientVolume}" aria-label="Volumen del ambiente"></div>
       <h2>Aspecto</h2>
       <div class="set"><span>Tema</span><div class="row">${seg('theme', [['pastel', 'Pastel'], ['oscuro', 'Oscuro'], ['auto', 'Según la hora']])}</div>${state.theme === 'auto' ? `<p class="hint">Hoy se pone oscuro a las ${hhmm(state.sunset)} y vuelve a pastel al amanecer.</p>` : ''}</div>
       <h2>Tus datos</h2>
-      <div class="set"><span>Copia</span><div class="row"><button class="plain" data-backup="save"${session ? ' disabled' : ''}>Guardar copia</button><button class="plain" data-backup="load"${session ? ' disabled' : ''}>Recuperar copia</button></div><p class="hint">Sirve para pasar a otro ordenador tus monedas, horas, asignaturas, notas y mascota. Guárdala en un sitio privado: incluye tu foto y el código de Juntos. Además, cada día se guarda una copia automática en este ordenador.</p></div>
+      <div class="set"><span>Copia</span><div class="row"><button class="plain" data-backup="save"${session ? ' disabled' : ''}>Guardar copia</button><button class="plain" data-backup="load"${session ? ' disabled' : ''}>Recuperar copia</button></div><p class="hint">Sirve para pasar a otro ordenador tus monedas, horas, asignaturas, notas y mascota. Guárdala en un sitio privado: incluye tu foto y el código de Juntos. ${data.mobile ? '' : 'Además, cada día se guarda una copia automática en este ordenador.'}</p></div>
       <h2>Versión</h2>
-      <div class="set"><span>${esc(data.version)}</span><div class="row"><button class="plain" data-check${update && ['checking', 'downloading', 'ready'].includes(update.state) ? ' disabled' : ''}>Buscar actualizaciones</button></div><p class="hint">${updateText()}</p></div>`;
+      <div class="set"><span>${esc(data.version)}</span>${data.mobile ? '' : `<div class="row"><button class="plain" data-check${update && ['checking', 'downloading', 'ready'].includes(update.state) ? ' disabled' : ''}>Buscar actualizaciones</button></div>`}<p class="hint">${data.mobile ? 'Versión de prueba para Android. Aún no se actualiza sola.' : updateText()}</p></div>`;
   },
 };
 function dayDetail(k) {
@@ -599,8 +600,9 @@ function paintCrop() {
   g.beginPath(); g.rect(0, 0, 400, 400); g.moveTo(399, 200); g.arc(200, 200, 199, 0, 2 * Math.PI, true); g.fill();
 }
 $('cropZoom').oninput = (e) => { crop.zoom = Number(e.target.value); paintCrop(); };
-$('cropCanvas').onpointerdown = (e) => e.target.setPointerCapture(e.pointerId);
-$('cropCanvas').onpointermove = (e) => { if (e.buttons & 1) { crop.x += e.movementX * 1.25; crop.y += e.movementY * 1.25; paintCrop(); } };
+let grab = null;
+$('cropCanvas').onpointerdown = (e) => { e.target.setPointerCapture(e.pointerId); grab = e; };
+$('cropCanvas').onpointermove = (e) => { if (grab && e.buttons & 1) { crop.x += (e.clientX - grab.clientX) * 1.25; crop.y += (e.clientY - grab.clientY) * 1.25; grab = e; paintCrop(); } };
 $('cropCanvas').onwheel = (e) => { const z = $('cropZoom'); z.value = Number(z.value) - e.deltaY / 800; z.oninput({ target: z }); };
 $('cropCancel').onclick = () => $('crop').close();
 $('cropOk').onclick = () => {

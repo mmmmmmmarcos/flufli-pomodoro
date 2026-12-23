@@ -25,7 +25,7 @@ function defaults() {
     decor: [], ambient: 'no', ambientVolume: 0.5, tasks: [],
     subjects: [], subjectId: null, bySubject: {}, exams: [], examTold: null, icsUrl: null,
     room: null, deviceId: null, friend: null, showFriend: true, lively: true, sharePhoto: false, faceSmall: null,
-    joint: { min: 600, at: 0 }, jointPaid: null,
+    joint: { min: 600, at: 0 }, jointPaid: null, loudBell: false, keepOn: false,
   };
 }
 
@@ -135,6 +135,8 @@ function applySettings(s, patch) {
     sharePhoto: (v) => typeof v === 'boolean' && (s.sharePhoto = v),
     ambient: (v) => ['no', 'auto', 'lluvia', 'chimenea', 'bosque', 'olas', 'noche', 'marron'].includes(v) && (s.ambient = v),
     ambientVolume: (v) => Number.isFinite(v) && (s.ambientVolume = Math.min(1, Math.max(0, v))),
+    keepOn: (v) => typeof v === 'boolean' && (s.keepOn = v),
+    loudBell: (v) => typeof v === 'boolean' && (s.loudBell = v),
     lively: (v) => typeof v === 'boolean' && (s.lively = v),
     showFriend: (v) => typeof v === 'boolean' && (s.showFriend = v),
     goal: (v) => Number.isFinite(v) && (s.goal = int(v, 5, 960)),
@@ -225,6 +227,9 @@ class Session {
     this.done = 0;
     return true;
   }
+  /** Todo lo necesario para seguirla más tarde con restore(). */
+  snapshot() { const { state, ...rest } = this; return JSON.parse(JSON.stringify(rest)); }
+  static restore(state, snap) { const { at, ...rest } = snap; return Object.assign(new Session(state, snap.program), rest); }
   view() {
     return {
       phase: this.phase, paused: this.paused, waiting: this.waiting, canSwitch: this.canSwitch,

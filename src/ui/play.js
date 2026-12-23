@@ -56,9 +56,10 @@ const Play = (() => {
   }
   $('play').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act(b.dataset.act); });
 
-  /* Caricias: pasar el ratón por encima, sin pulsar. */
-  document.addEventListener('mousemove', (e) => {
-    if (!resting() || game || e.buttons || !e.target.closest('#pet .body, #pet .zone')) { lastPos = null; return; }
+  /* Caricias: pasar el ratón por encima, sin pulsar, o el dedo. */
+  document.addEventListener('pointermove', (e) => {
+    const finger = e.pointerType === 'touch', el = finger ? document.elementFromPoint(e.clientX, e.clientY) : e.target;
+    if (!resting() || game || (e.buttons && !finger) || !el || !el.closest('#pet .body, #pet .zone')) { lastPos = null; return; }
     if (lastPos) rub += Math.min(40, Math.hypot(e.clientX - lastPos.x, e.clientY - lastPos.y));
     lastPos = { x: e.clientX, y: e.clientY };
     if (rub < 200) return;

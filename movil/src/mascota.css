@@ -1,0 +1,3 @@
+#grip { display: none !important; }
+#pet, #pet * { touch-action: none; }
+#stage { -webkit-tap-highlight-color: transparent; }

@@ -1,0 +1,1 @@
+{ "appId": "app.flufli.pomodoro", "appName": "Flufli", "webDir": "www", "backgroundColor": "#dff1ea", "android": { "path": "android" }, "loggingBehavior": "debug" }
