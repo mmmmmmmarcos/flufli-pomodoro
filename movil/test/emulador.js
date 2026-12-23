@@ -1,5 +1,4 @@
 // En un Android de verdad (emulador con root): pantalla apagada, ahorro de batería y cierre a la fuerza. node test/emulador.js app.apk
-const { chromium } = require('../../node_modules/playwright-core');
 const { execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), assert = require('assert');
 const PKG = 'app.flufli.pomodoro.prueba', OUT = path.join(__dirname, '../resultados');
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7 }), sh = (c) => adb('shell', c);
@@ -13,10 +12,16 @@ async function page() {
   const p = await until('la app', () => pid(), 30);
   await until('la página', () => sh('cat /proc/net/unix').includes('webview_devtools_remote_' + p), 40);
   adb('forward', 'tcp:9333', 'localabstract:webview_devtools_remote_' + p);
-  const b = await chromium.connectOverCDP('http://127.0.0.1:9333'), w = b.contexts()[0].pages()[0];
-  w.on('pageerror', (e) => errs.push(e.message));
-  await w.waitForFunction(() => document.querySelector('.prog'), null, { timeout: 60000 });
-  return [w, b];
+  const list = await until('la página', async () => (await (await fetch('http://127.0.0.1:9333/json')).json()).find((x) => x.type === 'page'), 30);
+  // El WebView no admite connectOverCDP de Playwright: se le habla directamente.
+  const ws = new WebSocket(list.webSocketDebuggerUrl), hopes = {}; let n = 0;
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('No conecta con la página')); });
+  ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id && hopes[m.id]) hopes[m.id](m); if (m.method === 'Runtime.exceptionThrown') errs.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); };
+  const cmd = (method, params) => new Promise((ok) => { hopes[++n] = ok; ws.send(JSON.stringify({ id: n, method, params })); });
+  await cmd('Runtime.enable');
+  const w = { async evaluate(fn, arg) { const { result: r } = await cmd('Runtime.evaluate', { expression: `(${fn})(${JSON.stringify(arg) ?? ''})`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; } };
+  await until('la interfaz', () => w.evaluate(() => !!document.querySelector('.prog')), 60);
+  return [w, { close: async () => ws.close() }];
 }
 const errs = [];
 const open = () => sh(`am start -W -n ${PKG}/app.flufli.pomodoro.MainActivity`);
