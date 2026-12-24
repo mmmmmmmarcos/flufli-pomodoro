@@ -54,3 +54,8 @@ No hay servidor propio. Las dos apps se hablan a través de varios servidores MQ
 (HiveMQ, EMQX y Mosquitto), usados a la vez por si alguno falla. Son servidores de prueba, sin garantía de servicio.
 Todo va cifrado (AES-256-GCM) con una clave que sale del código que compartís. Para usar otros
 servidores, cambia `BROKERS` en `src/together.js`.
+
+## Autor
+
+Creada por [Marcos](https://github.com/mmmmmmmarcos): suya es la idea y suyas las decisiones de cómo es Flufli.
+Programada con la ayuda de Claude.
