@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Flufli</string>
+    <string name="title_activity_main">Flufli</string>
+    <string name="package_name">app.flufli.pomodoro</string>
+    <string name="custom_url_scheme">app.flufli.pomodoro</string>
+</resources>

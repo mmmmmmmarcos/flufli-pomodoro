@@ -1,0 +1,10 @@
+#grip { display: none !important; }
+#pet, #pet * { touch-action: none; }
+#stage { -webkit-tap-highlight-color: transparent; }
+
+/* Ahorro de batería: quieto salvo cuando el cuerpo lleva .vivo (lo pone movil.js cada 20 segundos). Los gestos y saltos no cambian. */
+.flufli .body, .flufli .blink, .swim { animation-play-state: paused; }
+.vivo .flufli .body, .vivo .flufli .blink, .vivo .swim { animation-play-state: running; }
+.ringing .flufli .body { animation: hop .7s ease-in-out 40; }
+#play .mail { animation-iteration-count: 6; }
+#more { display: none; } /* va en la barra de botones */

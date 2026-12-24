@@ -1,7 +1,7 @@
 let state, session, link = {}, drawn, drawnFriend, hopTimer, noticeTimer;
 
 /** Tamaño actual. Llega de la ventana, que es quien manda. */
-let scale = 1;
+let scale = 1, lastLeft = 0;
 function setScale(k) { scale = k; $('stage').style.setProperty('--k', k); }
 /** Hueco entre el borde del dibujo y lo más alto que lleve puesto: así los mensajes quedan pegados a la cabeza. */
 function measure() {
@@ -34,6 +34,10 @@ function render() {
   // En marcha no hace falta decir nada: el reloj ya lo cuenta. Habla solo si tiene algo que decir.
   document.body.classList.toggle('quiet', flow && (s.phase === 'study' ? !Acts.line() : Play.calm()));
   $('swap').hidden = !(s.waiting && s.canSwitch);
+  const near5 = s.phase === 'study' && !s.paused && s.long && s.left <= 300;
+  $('more').hidden = !(s.canExtend && (near5 || s.phase === 'studyDone'));
+  if (near5 && lastLeft > 300) { lastLeft = s.left; Acts.say('Quedan 5 minutos', 10000); }
+  lastLeft = s.left;
   $('pet').setAttribute('aria-label', `${state.name}. ${$('label').textContent}`);
   document.body.classList.toggle('ringing', s.waiting);
   Play.render();
@@ -97,6 +101,7 @@ pet.addEventListener('pointerup', up(false));
 pet.addEventListener('pointercancel', up(true));
 pet.addEventListener('lostpointercapture', up(true));
 pet.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) flufli.petClick(); } });
+$('more').addEventListener('click', () => flufli.extend());
 $('swap').addEventListener('click', () => flufli.petMenu(true));
 document.addEventListener('contextmenu', (e) => { e.preventDefault(); flufli.petMenu(false); });
 

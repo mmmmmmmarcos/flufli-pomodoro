@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const { ITEMS } = require('./catalog');
 const BROKERS = ['mqtts://broker.hivemq.com:8883', 'mqtts://broker.emqx.io:8883', 'mqtts://test.mosquitto.org:8886'];
 const ABC = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // sin letras que se confundan
-const ALIVE = 150000, BEAT = 60000;
+const ALIVE = 150000, BEAT = 60000, MIN = 60000, INVITE = 10 * MIN; // una invitación vale 10 minutos
 
 const newCode = () => Array.from({ length: 20 }, () => ABC[crypto.randomInt(ABC.length)]).join('');
 function parseCode(text) {
@@ -36,10 +36,11 @@ function open(key, topic, buf) {
 
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo);
 const stamps = (l) => (Array.isArray(l) ? l.filter(Number.isFinite).slice(0, 10) : []);
+const program = (g) => ({ name: String(g.name || 'Programa').slice(0, 24), study: Math.round(num(g.study, 1, 180)), rest: Math.round(num(g.rest, 1, 60)), blocks: Math.round(num(g.blocks, 1, 12)) });
 /** Nunca se confía en lo que llega: solo pasan campos conocidos y con valores válidos. */
 function clean(p) {
   if (!p || typeof p !== 'object' || !Number.isFinite(p.ts)) return null;
-  const worn = {}, w = p.worn || {}, g = p.program || {}, k = p.week || {}, j = p.joint || {};
+  const worn = {}, w = p.worn || {}, g = p.program && typeof p.program === 'object' ? p.program : {}, k = p.week || {}, j = p.joint || {};
   for (const slot of ['fur', 'look', 'bg', 'head', 'eyes', 'neck', 'back']) worn[slot] = ITEMS.some((i) => i.id === w[slot] && i.slot === slot) ? w[slot] : null;
   return {
     ts: p.ts, name: String(p.name || 'Flufli').slice(0, 18), worn,
@@ -47,22 +48,47 @@ function clean(p) {
     face: typeof p.face === 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(p.face) && p.face.length < 60000 ? p.face : null,
     phase: ['study', 'studyDone', 'rest', 'restDone', 'finished', 'idle', 'off'].includes(p.phase) ? p.phase : 'off',
     paused: !!p.paused, endsAt: num(p.endsAt, 0, 9e15), done: Math.floor(num(p.done, 0, 12)),
-    program: { name: String(g.name || 'Programa').slice(0, 24), study: Math.round(num(g.study, 1, 180)), rest: Math.round(num(g.rest, 1, 60)), blocks: Math.round(num(g.blocks, 1, 12)) },
+    program: program(g),
     week: { key: String(k.key || '').slice(0, 10), min: Math.floor(num(k.min, 0, 10080)) },
     joint: { min: Math.round(num(j.min, 60, 6000)), at: num(j.at, 0, 9e15) },
-    notes: p.notes === true, level: num(p.level, 6, 999), owned: Array.isArray(p.owned) ? p.owned.filter((x) => ITEMS.some((i) => i.id === x)).slice(0, 150) : [], got: stamps(p.got), read: stamps(p.read),
+    notes: p.notes === true, invites: p.invites === true, level: num(p.level, 6, 999), owned: Array.isArray(p.owned) ? p.owned.filter((x) => ITEMS.some((i) => i.id === x)).slice(0, 150) : [], got: stamps(p.got), read: stamps(p.read),
   };
 }
 const isOnline = (f, now = Date.now()) => !!f && f.phase !== 'off' && now - f.ts < ALIVE;
+/** Cómo estará ahora la otra persona. Un móvil bloqueado deja de avisar: si no ha dicho que para, se da por hecho
+    que sigue con su programa, bloque a bloque, hasta que se le acabe. guess: es lo que suponemos, no lo que ha dicho. */
+function presume(f, now = Date.now()) {
+  if (!f) return null;
+  const out = { ...f, online: isOnline(f, now), guess: false }, waits = ['studyDone', 'restDone'].includes(f.phase);
+  if (!waits && !['study', 'rest'].includes(f.phase)) return out;
+  if (f.paused) return { ...out, online: now - f.ts < 180 * MIN };
+  if (waits && out.online) return out;
+  let { phase, done, endsAt: end } = f;
+  const g = f.program, next = () => { phase = phase === 'studyDone' ? 'rest' : 'study'; end += (phase === 'rest' ? g.rest : g.study) * MIN; };
+  if (waits) { end = f.ts; next(); }
+  while (end <= now) {
+    if (phase === 'study') done++;
+    phase = phase === 'rest' ? 'restDone' : done >= g.blocks ? 'finished' : 'studyDone';
+    if (phase === 'finished') return { ...out, phase, done, endsAt: 0, guess: true, online: now - end < 10 * MIN };
+    if (now - end < MIN) return { ...out, phase, done, endsAt: 0, guess: true, online: true }; // un minuto para pulsar «seguir»
+    next();
+  }
+  return { ...out, phase, done, endsAt: end, online: true, guess: phase !== f.phase || done !== f.done };
+}
+/** Invitación a empezar a la vez. null si no vale o ha caducado. */
+function cleanInvite(p, now = Date.now()) {
+  if (!p || !Number.isFinite(p.ts) || p.ts > now + MIN || now - p.ts > INVITE) return null;
+  return p.cancel === true || !p.program || typeof p.program !== 'object' ? { ts: p.ts, cancel: true } : { ts: p.ts, until: p.ts + INVITE, program: program(p.program) };
+}
 
 /** me(): lo que se comparte. Devuelve cómo publicar, animar y desconectarse. */
-function connect({ code, id, me, onFriend, onCheer, onNote = () => {}, pendingNotes = () => [], onStatus, onError = () => {}, brokers = BROKERS }) {
+function connect({ code, id, me, onFriend, onCheer, onNote = () => {}, onInvite = () => {}, onAnswer = () => {}, pendingNotes = () => [], onStatus, onError = () => {}, brokers = BROKERS }) {
   const { key, room } = keys(code), base = `flufli/v1/${room}`, mine = `${base}/${id}/state`, cheerTo = `${base}/${id}/cheer`;
   const mqtt = require('mqtt');
-  let lastFriend = 0, lastCheer = Date.now() - 5000, timer = null, closed = false;
+  let lastFriend = 0, lastCheer = Date.now() - 5000, lastInvite = 0, lastAnswer = 0, timer = null, closed = false, asleep = false, nap = null;
   const clients = brokers.map((url) => {
     const c = mqtt.connect(url, { reconnectPeriod: 8000, connectTimeout: 15000, queueQoSZero: false, clientId: 'flufli_' + crypto.randomBytes(8).toString('hex') });
-    c.on('connect', () => { c.subscribe([`${base}/+/state`, `${base}/+/cheer`, `${base}/+/note/+`], { qos: 1 }); status(); publish(); for (const n of pendingNotes()) sendNote(n, [c]); });
+    c.on('connect', () => { c.subscribe([`${base}/+/state`, `${base}/+/cheer`, `${base}/+/note/+`, `${base}/+/invite`, `${base}/+/answer`], { qos: 1 }); status(); publish(); for (const n of pendingNotes()) sendNote(n, [c]); });
     c.on('close', status);
     c.on('error', onError); // reintenta solo
     c.on('message', (topic, buf) => {
@@ -75,6 +101,8 @@ function connect({ code, id, me, onFriend, onCheer, onNote = () => {}, pendingNo
         lastCheer = raw.ts;
         return onCheer();
       }
+      if (topic.endsWith('/invite')) { if (raw.ts > lastInvite) { lastInvite = raw.ts; onInvite(cleanInvite(raw, now)); } return; }
+      if (topic.endsWith('/answer')) { if (raw.ts > lastAnswer && Number.isFinite(raw.to) && now - raw.ts < INVITE) { lastAnswer = raw.ts; onAnswer({ to: raw.to, yes: raw.yes === true, at: Math.min(raw.ts, now) }); } return; }
       const f = clean(raw);
       if (f.ts <= lastFriend) return;
       lastFriend = f.ts;
@@ -92,20 +120,36 @@ function connect({ code, id, me, onFriend, onCheer, onNote = () => {}, pendingNo
   const sendAll = (topic, data, opts) => { const b = data ? seal(key, topic, { ts: Date.now(), ...data }) : ''; for (const c of clients) if (c.connected) c.publish(topic, b, opts); };
   function now() { clearTimeout(timer); timer = null; if (!closed) sendAll(mine, me(), { qos: 1, retain: true }); }
   function publish() { if (!timer && !closed) timer = setTimeout(now, 700); } // agrupa cambios seguidos
-  const beat = setInterval(now, BEAT);
+  let beat = setInterval(now, BEAT);
+  /** Con la pantalla del móvil apagada: cuenta cómo estamos y se desconecta, sin despedirse. wake() vuelve. */
+  function sleep(after = 0) {
+    clearTimeout(nap);
+    if (closed || asleep) return;
+    nap = setTimeout(() => { now(); nap = setTimeout(() => { asleep = true; clearInterval(beat); for (const c of clients) c.end(); }, 2500); }, after);
+  }
+  function wake() {
+    clearTimeout(nap);
+    if (closed) return;
+    if (!asleep) return publish();
+    asleep = false;
+    beat = setInterval(now, BEAT);
+    for (const c of clients) c.reconnect(); // al conectar ya se publica
+  }
   return {
-    publish,
+    publish, sleep, wake,
+    invite: (data) => sendAll(`${base}/${id}/invite`, data, { qos: 1, retain: true }),
+    answer: (data) => sendAll(`${base}/${id}/answer`, data, { qos: 1, retain: true }),
     sendNote: (n) => sendNote(n),
     clearNote(slot) { for (const c of clients) if (c.connected) c.publish(noteTopic(slot), '', { qos: 1, retain: true }); },
     connected: () => clients.some((c) => c.connected),
     cheer: () => sendAll(cheerTo, { cheer: 1 }, { qos: 1 }),
     bye: () => sendAll(mine, { ...me(), phase: 'off' }, { qos: 1, retain: true }),
     stop(forget) {
-      if (forget) for (const c of clients) if (c.connected) for (const t of [mine, ...[0, 1, 2].map(noteTopic)]) c.publish(t, '', { retain: true }); // borra lo guardado en el servidor
+      if (forget) for (const c of clients) if (c.connected) for (const t of [mine, `${base}/${id}/invite`, `${base}/${id}/answer`, ...[0, 1, 2].map(noteTopic)]) c.publish(t, '', { retain: true }); // borra lo guardado en el servidor
       closed = true;
-      clearInterval(beat); clearTimeout(timer);
+      clearInterval(beat); clearTimeout(timer); clearTimeout(nap);
       for (const c of clients) c.end(!forget);
     },
   };
 }
-module.exports = { BROKERS, newCode, parseCode, showCode, keys, seal, open, clean, isOnline, connect };
+module.exports = { BROKERS, newCode, parseCode, showCode, keys, seal, open, clean, cleanInvite, isOnline, presume, connect };

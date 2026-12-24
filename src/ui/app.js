@@ -121,6 +121,29 @@ function visit() {
   $('vsRoom').innerHTML = `${drawScene(f.worn.bg || 'habitacion')}${decorHTML(f.decor, state.dark)}<div class="who">${drawFlufli({ face: f.face, worn: f.worn, mood: f.online && f.phase !== 'rest' ? 'ok' : 'sleep', uid: 'visita' })}</div>`;
   $('visit').showModal();
 }
+/** La otra persona quiere empezar a la vez. Se pregunta una vez por invitación. */
+let asked = 0;
+function invited() {
+  const i = link.invited, d = $('invite');
+  if (!i || session) { if (d.open) d.close(); return; }
+  if (i.ts === asked) return;
+  asked = i.ts;
+  $('inTitle').textContent = `${link.friend ? link.friend.name : 'Tu compañía'} te pregunta: ¿estudiamos?`;
+  $('inText').textContent = `${i.program.name}: ${i.program.study} minutos y ${i.program.rest} de descanso, ${plural(i.program.blocks, 'bloque', 'bloques')}. Si aceptas, empezáis los dos a la vez.`;
+  d.showModal();
+}
+$('inNo').onclick = () => { $('invite').close(); flufli.answer(false); };
+$('inYes').onclick = () => { $('invite').close(); Sound.stop(); if (hearing) hear(false); flufli.answer(true); };
+$('rcOk').onclick = () => $('recap').close();
+function recap(r) {
+  const [y, m, d] = r.best.split('-').map(Number), diff = r.total - r.before;
+  $('rcTotal').textContent = hours(r.total * 60000);
+  const lines = [`Estudiaste ${plural(r.days, 'día', 'días')}`, `Tu mejor día fue el ${new Date(y, m - 1, d, 12).toLocaleDateString('es', { weekday: 'long' })}, con ${hours(r.bestMin * 60000)}`];
+  if (r.before && diff) lines.push(`${hours(Math.abs(diff) * 60000)} ${diff > 0 ? 'más' : 'menos'} que la semana anterior`);
+  if (r.weak) lines.push(r.weak.min ? `La que menos tocaste: ${r.weak.name}, ${hours(r.weak.min * 60000)}` : `A ${r.weak.name} no le dedicaste tiempo`);
+  $('rcList').innerHTML = lines.map((t) => `<li>${esc(t)}</li>`).join('');
+  $('recap').showModal();
+}
 $('vsOk').onclick = () => $('visit').close();
 $('actions').addEventListener('click', async (e) => {
   const what = e.target.dataset.do;
@@ -277,6 +300,7 @@ const views = {
       <p>Verás su mascota al lado de la tuya con su cuenta atrás, podréis mandaros ánimos y compartir una meta semanal.</p>
       <div class="pair"><div><h3>Empezar</h3><p class="hint">Crea un código y pásaselo a la otra persona.</p><button class="go" data-room="create">Crear código</button></div>
       <form id="joinForm"><h3>Ya tengo un código</h3><label class="f">Código<input type="text" name="code" placeholder="FLUFLI-…" autocomplete="off" spellcheck="false" required></label><button class="plain">Conectar</button></form></div>
+      ${data.mobile ? '<p class="hint">Si ya usas Juntos en el ordenador, desconéctalo allí antes de usarlo aquí: cada persona, un solo aparato.</p>' : ''}
       <p class="hint">Se comparte el nombre y el aspecto de tu mascota, en qué bloque estás y tus minutos de la semana. Va cifrado: solo lo puede leer quien tenga el código.</p>`;
     const f = link.friend, g = state.prog;
     const net = link.connected ? '' : '<p class="hint warn">Sin conexión ahora mismo. Se vuelve a intentar solo.</p>';
@@ -289,10 +313,13 @@ const views = {
     const name = esc(f.name), theirs = f.week.key === g.weekKey ? f.week.min : 0, sum = g.week + theirs, pc = (x) => Math.min(100, (x / state.joint.min) * 100);
     const mood = f.phase === 'rest' || !f.online ? 'sleep' : 'ok';
     const seen = () => { const d = new Date(f.ts), t = d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }); return key(d) === key(new Date()) ? `hoy a las ${t}` : `el ${d.toLocaleDateString('es', { day: 'numeric', month: 'long' })}`; };
-    const says = !f.online ? `Última vez ${seen()}` : f.paused ? 'En pausa' : { study: `Estudiando, quedan ${ends(f)}`, rest: `Descansando, quedan ${ends(f)}`, studyDone: 'A punto de descansar', restDone: 'A punto de volver', finished: 'Ha terminado un programa', idle: 'Tiene la app abierta' }[f.phase];
+    const busy = f.online && ['study', 'studyDone', 'rest', 'restDone'].includes(f.phase);
+    const ask = session || busy ? '' : link.waiting ? '<button class="plain" data-room="uninvite">Cancelar la invitación</button>' : `<button class="go" data-room="invite"${f.invites && link.connected ? '' : ' disabled'}>¿Estudiamos?</button>`;
+    const says = link.waiting ? 'esperando a que acepte. Empezaréis a la vez' : !f.online ? `Última vez ${seen()}` : f.paused ? 'En pausa' : { study: `Estudiando, quedan ${ends(f)}`, rest: `Descansando, quedan ${ends(f)}`, studyDone: 'A punto de descansar', restDone: 'A punto de volver', finished: 'Ha terminado un programa', idle: 'Tiene la app abierta' }[f.phase];
     return `<div class="duo">${drawScene(state.worn.bg, true)}<figure>${drawFlufli({ face: state.face, worn: state.worn, uid: 'yo' })}<figcaption>${esc(state.name)}</figcaption></figure><figure class="${f.online ? '' : 'away'}">${drawFlufli({ face: f.face, worn: f.worn, mood, uid: 'el' })}<figcaption>${name}</figcaption></figure></div>
       <p class="says">${name}: ${says}</p>${net}
-      <div class="row">${f.canJoin ? `<button class="go" data-room="with">Unirme a su bloque</button>` : ''}<button class="plain" data-room="cheer"${f.online && link.connected ? '' : ' disabled'}>Mandar ánimos</button><button class="plain" data-room="note"${f.notes ? '' : ' disabled'}>Escribir una nota</button>${f.level >= 7 ? '<button class="plain" data-room="visit">Visitar su habitación</button>' : ''}</div>
+      <div class="row">${ask}${f.canJoin ? `<button class="go" data-room="with">Unirme a su bloque</button>` : ''}<button class="plain" data-room="cheer"${f.online && link.connected ? '' : ' disabled'}>Mandar ánimos</button><button class="plain" data-room="note"${f.notes ? '' : ' disabled'}>Escribir una nota</button>${f.level >= 7 ? '<button class="plain" data-room="visit">Visitar su habitación</button>' : ''}</div>
+      ${f.invites || session || busy ? '' : `<p class="hint">Para empezar a la vez, ${name} tiene que actualizar su Flufli.</p>`}
       ${f.notes ? '' : `<p class="hint">Para mandar notas, ${name} tiene que actualizar su Flufli.</p>`}
       ${notesPanel(name)}
       <h2>Meta de esta semana</h2>
@@ -309,21 +336,22 @@ const views = {
     return `<h2>Tu mascota</h2>
       <div class="set"><span>Nombre</span><input type="text" id="petName" maxlength="18" value="${esc(state.name)}" aria-label="Nombre de la mascota"></div>
       <div class="set"><span>Foto en la cara</span><div class="row"><button class="plain" data-pick="photo">${state.face ? 'Cambiar foto' : 'Elegir foto'}</button>${state.face ? '<button class="plain" data-face="none">Quitar foto</button>' : ''}</div><p class="hint">Hay más caras en la tienda, algunas gratis.</p></div>
-      <div class="set"><span>Tamaño</span><div class="row size"><input type="range" id="petSize" min="0.4" max="2.5" step="0.05" value="${state.petSize}" aria-label="Tamaño de la mascota flotante"><output>${Math.round(state.petSize * 100)} %</output><button class="plain" data-set="petSize" data-v="1"${state.petSize === 1 ? ' disabled' : ''}>Normal</button></div><p class="hint">También puedes tirar de la esquina que sale al pasar el ratón por la mascota flotante, o usar Ctrl y la rueda encima de ella.</p></div>
+      ${data.mobile ? '' : `<div class="set"><span>Tamaño</span><div class="row size"><input type="range" id="petSize" min="0.4" max="2.5" step="0.05" value="${state.petSize}" aria-label="Tamaño de la mascota flotante"><output>${Math.round(state.petSize * 100)} %</output><button class="plain" data-set="petSize" data-v="1"${state.petSize === 1 ? ' disabled' : ''}>Normal</button></div><p class="hint">También puedes tirar de la esquina que sale al pasar el ratón por la mascota flotante, o usar Ctrl y la rueda encima de ella.</p></div>`}
       <div class="set"><span>Mientras estudias</span><div class="row">${toggle('lively', state.lively, 'Que haga algún gesto de vez en cuando')}</div><p class="hint">Lee, mira alrededor o se estira cada pocos minutos, sin ruido. Si lo quitas, solo se mueve cuando le tocas.</p></div>
-      <div class="set"><span>Posición</span><div class="row"><button class="plain" data-reset>Volver a la esquina</button></div><p class="hint">Se queda donde la sueltes. Por defecto, abajo a la izquierda.</p></div>
+      ${data.mobile ? '' : `<div class="set"><span>Posición</span><div class="row"><button class="plain" data-reset>Volver a la esquina</button></div><p class="hint">Se queda donde la sueltes. Por defecto, abajo a la izquierda.</p></div>`}
       <h2>Timbre</h2>
       <div class="set"><span>Al acabar el estudio</span>${bell('bellStudy')}</div>
       <div class="set"><span>Al acabar el descanso</span>${bell('bellRest')}</div>
       <div class="set"><span>Tu sonido</span><div class="row"><button class="plain" data-pick="sound">${state.customSound ? 'Cambiar archivo' : 'Elegir archivo'}</button></div><p class="hint">Un audio de hasta 20 MB. Al añadirlo aparece en las dos listas de arriba.</p></div>
       <div class="set"><span>Volumen</span><input type="range" id="volume" min="0" max="1" step="0.05" value="${state.volume}" aria-label="Volumen"></div>
+      ${data.mobile ? mobileSettings() : ''}
       <h2>Sonido de ambiente</h2>
       <div class="set"><span>Mientras estudias</span><div class="row"><select data-ambient aria-label="Sonido de ambiente">${Object.entries(AMBIENTS).map(([k, t]) => `<option value="${k}"${state.ambient === k ? ' selected' : ''}>${t}</option>`).join('')}</select><button class="plain" data-hear${state.ambient === 'no' ? ' disabled' : ''}>${hearing ? 'Parar' : 'Escuchar'}</button></div><p class="hint">Se para solo en los descansos y en las pausas.</p></div>
       <div class="set"><span>Volumen</span><input type="range" id="ambVol" min="0.05" max="1" step="0.05" value="${state.ambientVolume}" aria-label="Volumen del ambiente"></div>
       <h2>Aspecto</h2>
       <div class="set"><span>Tema</span><div class="row">${seg('theme', [['pastel', 'Pastel'], ['oscuro', 'Oscuro'], ['auto', 'Según la hora']])}</div>${state.theme === 'auto' ? `<p class="hint">Hoy se pone oscuro a las ${hhmm(state.sunset)} y vuelve a pastel al amanecer.</p>` : ''}</div>
       <h2>Tus datos</h2>
-      <div class="set"><span>Copia</span><div class="row"><button class="plain" data-backup="save"${session ? ' disabled' : ''}>Guardar copia</button><button class="plain" data-backup="load"${session ? ' disabled' : ''}>Recuperar copia</button></div><p class="hint">Sirve para pasar a otro ordenador tus monedas, horas, asignaturas, notas y mascota. Guárdala en un sitio privado: incluye tu foto y el código de Juntos. Además, cada día se guarda una copia automática en este ordenador.</p></div>
+      <div class="set"><span>Copia</span><div class="row"><button class="plain" data-backup="save"${session ? ' disabled' : ''}>Guardar copia</button><button class="plain" data-backup="load"${session ? ' disabled' : ''}>Recuperar copia</button></div><p class="hint">Sirve para pasar a otro ordenador tus monedas, horas, asignaturas, notas y mascota. Guárdala en un sitio privado: incluye tu foto y el código de Juntos. ${data.mobile ? '' : 'Además, cada día se guarda una copia automática en este ordenador.'}</p></div>
       <h2>Versión</h2>
       <div class="set"><span>${esc(data.version)}</span><div class="row"><button class="plain" data-check${update && ['checking', 'downloading', 'ready'].includes(update.state) ? ' disabled' : ''}>Buscar actualizaciones</button></div><p class="hint">${updateText()}</p></div>`;
   },
@@ -389,8 +417,8 @@ function updateText() {
   return {
     checking: 'Buscando una versión nueva.',
     latest: 'Tienes la última versión.',
-    downloading: `Descargando la versión ${esc(update.version)}: ${update.percent} %`,
-    ready: `La versión ${esc(update.version)} está lista. Se instala al cerrar la app.`,
+    downloading: `Descargando la versión ${esc(update.version)}${update.percent ? `: ${update.percent} %` : ''}`,
+    ready: `La versión ${esc(update.version)} está lista. ${data.mobile ? 'Se instala sola al salir de la app, si no estás estudiando.' : 'Se instala al cerrar la app.'}`,
     error: 'No se pudo buscar o descargar la actualización. Comprueba tu conexión y vuelve a intentarlo.',
   }[update.state];
 }
@@ -474,6 +502,8 @@ async function roomAction(what) {
   if (what === 'copy') { flufli.copyCode(); toast('Código copiado'); }
   if (what === 'with') { Sound.stop(); flufli.startWith(); }
   if (what === 'cheer') toast((await flufli.cheer()) ? `Ánimos enviados a ${link.friend.name}` : 'Espera unos segundos antes de mandar más');
+  if (what === 'invite') { Sound.stop(); toast((await flufli.invite(true)) ? `${link.friend.name} tiene 10 minutos para aceptar` : 'No se ha podido invitar. Comprueba la conexión.'); }
+  if (what === 'uninvite') flufli.invite(false);
   if (what === 'visit') visit();
   if (what === 'note') Editor.open(link.friend.name);
   if (what === 'leave') $('leave').showModal();
@@ -599,8 +629,9 @@ function paintCrop() {
   g.beginPath(); g.rect(0, 0, 400, 400); g.moveTo(399, 200); g.arc(200, 200, 199, 0, 2 * Math.PI, true); g.fill();
 }
 $('cropZoom').oninput = (e) => { crop.zoom = Number(e.target.value); paintCrop(); };
-$('cropCanvas').onpointerdown = (e) => e.target.setPointerCapture(e.pointerId);
-$('cropCanvas').onpointermove = (e) => { if (e.buttons & 1) { crop.x += e.movementX * 1.25; crop.y += e.movementY * 1.25; paintCrop(); } };
+let grab = null;
+$('cropCanvas').onpointerdown = (e) => { e.target.setPointerCapture(e.pointerId); grab = e; };
+$('cropCanvas').onpointermove = (e) => { if (grab && e.buttons & 1) { crop.x += (e.clientX - grab.clientX) * 1.25; crop.y += (e.clientY - grab.clientY) * 1.25; grab = e; paintCrop(); } };
 $('cropCanvas').onwheel = (e) => { const z = $('cropZoom'); z.value = Number(z.value) - e.deltaY / 800; z.oninput({ target: z }); };
 $('cropCancel').onclick = () => $('crop').close();
 $('cropOk').onclick = () => {
@@ -619,7 +650,8 @@ function notice(list) {
   if (list.length) toast(list.length > 3 ? `Tienes ${list.length} premios nuevos. Míralos en Logros.` : list.join('\n'));
 }
 flufli.onNotice(notice);
-flufli.onFriend((f) => { link = f; if (data) render(); });
+flufli.onFriend((f) => { link = f; if (data) { render(); invited(); } });
+flufli.onRecap(recap);
 flufli.onNotes((m) => { mail = m; if (data) render(); });
 flufli.onCompose(() => { if (!link.friend) return; $('tabs').querySelector('[data-tab=juntos]').click(); Editor.open(link.friend.name); });
 flufli.onUpdate((u) => { update = u; if (data) render(); });
@@ -627,4 +659,4 @@ $('update').lastElementChild.onclick = () => flufli.installUpdate();
 flufli.onSummary((s) => {
   if (s.minutes) toast(`${s.bonus ? '¡Programa completo! ' : ''}Has estudiado ${plural(s.minutes, 'minuto', 'minutos')} y ganado ${plural(s.earned, 'moneda', 'monedas')}`);
 });
-flufli.init().then((d) => { data = d; update = d.update; state = d.state; session = d.session; link = d.friend; mail = d.notes; render(true); notice(d.notices); });
+flufli.init().then((d) => { data = d; update = d.update; state = d.state; session = d.session; link = d.friend; mail = d.notes; render(true); notice(d.notices); invited(); });

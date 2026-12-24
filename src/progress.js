@@ -35,6 +35,21 @@ function restLeft(s, now) {
   return Math.max(0, s.restDays - used);
 }
 
+/** Resumen de la semana pasada, o null si no se estudió. weak: la asignatura con menos minutos, si hay al menos dos. */
+function lastWeek(s, now) {
+  const m = addDays(monday(now), -7), days = Array.from({ length: 7 }, (_, i) => dayKey(addDays(m, i)));
+  const min = (h, k) => (h && h[k] ? h[k] / MIN : 0), sum = (h, l) => Math.floor(l.reduce((a, k) => a + min(h, k), 0));
+  const total = sum(s.history, days);
+  if (!total) return null;
+  const best = days.reduce((a, k) => (min(s.history, k) > min(s.history, a) ? k : a));
+  const list = s.subjects.filter((x) => !x.hidden).map((x) => ({ name: x.name, min: sum(s.bySubject[x.id], days) })).sort((a, b) => a.min - b.min);
+  return {
+    total, best, bestMin: Math.floor(min(s.history, best)), days: days.filter((k) => min(s.history, k) >= 1).length,
+    before: sum(s.history, Array.from({ length: 7 }, (_, i) => dayKey(addDays(m, i - 7)))),
+    weak: list.length > 1 && list[0].min < list[list.length - 1].min ? list[0] : null,
+  };
+}
+
 const owned = (s, id) => s.owned.includes(id);
 const total = (s) => Math.floor(Object.values(s.history).reduce((a, b) => a + b, 0) / MIN);
 const H = 60;
@@ -88,4 +103,4 @@ const summary = (s, now = new Date()) => ({
   week: weekMinutes(s, now), weekKey: weekKey(now), bond: bond.summary(s),
   achievements: ACHIEVEMENTS.map((a) => ({ id: a.id, name: a.name, text: a.text, unit: a.unit, goal: a.goal, coins: a.coins, item: a.item, now: Math.min(a.goal, a.now(s)), date: s.unlocked[a.id] || null })),
 });
-module.exports = { ACHIEVEMENTS, streak, restLeft, weekMinutes, weekKey, check, summary, dayKey };
+module.exports = { lastWeek, ACHIEVEMENTS, streak, restLeft, weekMinutes, weekKey, check, summary, dayKey };

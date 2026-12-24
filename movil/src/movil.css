@@ -1,0 +1,95 @@
+/* Pantalla del móvil. Se carga después de app.css. --top y --bottom: lo que ocupan las barras de Android. */
+:root { --top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); --bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); }
+* { -webkit-tap-highlight-color: transparent; }
+body { height: 100dvh; overscroll-behavior: none; }
+#panel { overscroll-behavior: contain; }
+#coins { top: calc(20px + var(--top)); right: 16px; }
+#streak { top: calc(64px + var(--top)); right: 16px; }
+#window { top: calc(24px + var(--top)); left: 22px; }
+#menuList button, .permiso button, .plain, .go { min-height: 44px; }
+.item:hover { border-color: transparent; }
+.item.worn:hover { border-color: var(--pom); } .item.trying:hover { border-color: var(--go); }
+.prog:not([aria-checked=true]):hover { background: none; }
+dialog { max-width: calc(100vw - 20px); max-height: calc(100dvh - 24px - var(--top) - var(--bottom)); overflow-y: auto; }
+#toast { left: 50%; max-width: 88vw; width: max-content; bottom: calc(92px + var(--bottom)); z-index: 30; }
+
+/* Móvil, y tableta en vertical: habitación arriba, panel debajo y pestañas al alcance del pulgar. */
+@media (max-width: 899px) {
+  body { grid-template: minmax(340px, 47dvh) minmax(0, 1fr) / minmax(0, 1fr); }
+  #room { --u: calc(min(172px, 20dvh) / 200); }
+  #flufli { position: relative; top: auto !important; transform: none; width: min(172px, 20dvh); flex: none; margin-bottom: 6px; }
+  #floor, .hasexam #floor { inset: 46% 0 0; top: 46%; }
+  #rug, .hasexam #rug { top: 43%; width: 236px; height: 58px; }
+  #scene, .hasexam #scene { inset: auto; top: -14%; left: 0; width: 100%; height: 114%; }
+  #window { width: 84px; height: 84px; border-width: 7px; } #window > * { zoom: .72; }
+  .themed #card { width: calc(100% - 24px); margin-bottom: 12px; padding: 10px 12px 12px; }
+  #card { padding: 0 14px 14px; }
+  #name { font-size: 22px; } #status, .themed #card #status { margin: 0 0 8px; font-size: 14px; }
+  #today, .themed #today { margin: 0 auto 8px; } #exam, .themed #exam { margin: 0 auto 6px; }
+  main { position: relative; }
+  #tabs { order: 3; display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; padding: 4px 4px calc(4px + var(--bottom)); border: 0; border-top: 2px solid var(--line); background: var(--paper); }
+  #tabs button { position: relative; border: 0; margin: 0; padding: 6px 0 4px; font: 600 11px/1.2 Grandstander; letter-spacing: -.02em; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 50px; }
+  #tabs button::before { content: ''; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+  #tabs button[aria-selected=true]::before { background: var(--go-edge); }
+  #tabs .new { position: absolute; top: 5px; left: calc(50% + 9px); }
+  #panel { padding: 16px 16px 24px; }
+  .chips { top: -16px; margin-top: -16px; padding-top: 12px; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
+  .chips button { padding: 8px 13px; flex: none; }
+  input, select, textarea { font-size: 16px !important; }
+  .prog { padding: 12px 8px; }
+  .progrow .x { right: 84px !important; top: 8px !important; padding: 8px; }
+  #newProg { grid-template-columns: repeat(3, 1fr); } #newProg label:first-child { grid-column: 1 / -1; }
+  .set { grid-template-columns: 1fr; gap: 6px; } .set .hint { grid-column: 1; }
+  .goal { grid-template-columns: 1fr 1fr; padding: 12px 14px; } .goal > div:first-child { grid-column: 1 / -1; }
+  .totals { gap: 12px; justify-content: space-between; } .totals b { font-size: 19px; }
+  .day { height: 64px; } .day svg { width: 46px; height: 46px; } .day em { line-height: 46px; } .day small { font-size: 10.5px; }
+  .week { margin: 8px 34px 0 44px; } .names { margin: 5px 34px 14px 44px; }
+  details { overflow-x: auto; }
+  .shop { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 9px; }
+  .sets { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .pair { grid-template-columns: 1fr; }
+  .ach { grid-template-columns: 64px 1fr; } .ach .won { grid-column: 2; text-align: left; max-width: none; }
+  #examForm { grid-template-columns: 1fr 1fr; } #examForm label:first-child, #examForm label:nth-child(4), #examForm button { grid-column: 1 / -1; }
+  .duo { gap: 8px; }
+  #editor, #reader { width: calc(100vw - 20px); max-width: 448px; padding: 14px; }
+  #paper, #reader .note { zoom: min(.82, calc((100vw - 60px) / 420px)); }
+  .tools { flex-wrap: wrap; } .tools button { min-height: 36px; }
+}
+[data-tab=programas] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13.5' r='8'/%3E%3Cpath d='M12 9.5v4l2.5 2M9.5 2.5h5'/%3E%3C/svg%3E"); }
+[data-tab=calendario] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='4'/%3E%3Cpath d='M3.5 10.5h17M8 3v4M16 3v4'/%3E%3C/svg%3E"); }
+[data-tab=tienda] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8.5h14l1 10a2 2 0 0 1-2 2.2H6a2 2 0 0 1-2-2.2zM8.5 11V7a3.5 3.5 0 0 1 7 0v4'/%3E%3C/svg%3E"); }
+[data-tab=logros] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='9' r='6'/%3E%3Cpath d='M8.5 14.5 7 21.5l5-2.5 5 2.5-1.5-7'/%3E%3C/svg%3E"); }
+[data-tab=juntos] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20.5C5 16 3 12.5 3 9a4.5 4.5 0 0 1 9-1.5A4.5 4.5 0 0 1 21 9c0 3.5-2 7-9 11.5z'/%3E%3C/svg%3E"); }
+[data-tab=ajustes] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 7h8M17 7h3.5M3.5 17h3.5M12.5 17h8'/%3E%3Ccircle cx='14' cy='7' r='2.7'/%3E%3Ccircle cx='9.7' cy='17' r='2.7'/%3E%3C/svg%3E"); }
+/* Con el teclado abierto apenas queda sitio: se quita la habitación. */
+@media (max-width: 899px) and (max-height: 520px) { body { grid-template: minmax(0, 1fr) / 1fr; } #room, #tabs { display: none; } main { padding-top: var(--top); } }
+@media (min-width: 900px) { #tabs { padding-top: calc(18px + var(--top)); } #panel { padding-bottom: calc(24px + var(--bottom)); } #card { margin-bottom: var(--bottom); } }
+
+/* Mientras estudias: solo la habitación, la mascota y tres botones. */
+#estudio { position: fixed; inset: 0; z-index: 10; visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+#estudio iframe { border: 0; flex: none; background: transparent; color-scheme: light; }
+.dark #estudio iframe { color-scheme: dark; }
+#mandos .plain { white-space: nowrap; padding-left: 13px; padding-right: 13px; }
+#mandos { display: flex; gap: 8px; padding: 22px 12px calc(26px + var(--bottom)); min-height: calc(92px + var(--bottom)); }
+.estudiando #estudio { visibility: visible; }
+.estudiando { grid-template: 1fr / 1fr !important; }
+.estudiando main, .estudiando #card, .estudiando #flufli, .estudiando #coins, .estudiando #streak, .estudiando #rug, .estudiando .front { display: none; }
+.estudiando #scene { top: 0 !important; height: 100% !important; }
+
+#menu { width: 360px; margin-bottom: calc(14px + var(--bottom)); padding: 14px; }
+#menuList button, #menuList summary { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 12px; padding: 11px 12px; font-size: 16px; font-weight: 600; color: var(--ink); }
+#menuList details button { padding-left: 26px; font-weight: 500; }
+#menuList button[aria-pressed=true] { background: var(--tint); font-weight: 700; }
+#menuList button:disabled { opacity: .45; }
+#menuList hr { border: 0; border-top: 2px solid var(--line); margin: 6px 0; }
+#menuList h2 { padding: 4px 12px 8px; font-size: 20px; }
+.permiso { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 2px solid var(--line); }
+.permiso small { display: block; color: var(--soft); font-size: 13.5px; }
+.permiso b { color: var(--soft); }
+.permisos { margin-bottom: 16px; }
+
+/* Ahorro de batería: quieto salvo cuando el cuerpo lleva .vivo (lo pone movil.js cada 20 segundos). Los gestos y saltos no cambian. */
+.flufli .body, .flufli .blink, .swim { animation-play-state: paused; }
+.vivo .flufli .body, .vivo .flufli .blink, .vivo .swim { animation-play-state: running; }
+.ringing .flufli .body { animation: hop .7s ease-in-out 40; }

@@ -103,6 +103,8 @@ input[type=range] { accent-color: var(--pom); width: 100%; }
 .seg button[aria-pressed=true] { background: var(--pom); color: var(--pom-ink); }
 
 dialog { border: 0; border-radius: 26px; background: var(--paper); color: var(--ink); padding: 24px; width: 368px; }
+#rcTotal { display: block; font: 700 38px/1.1 Grandstander; margin: 6px 0 10px; }
+#rcList { list-style: none; padding: 0; margin: 0 0 16px; } #rcList li { padding: 7px 0; border-top: 2px solid var(--line); }
 dialog::backdrop { background: #2b233999; }
 dialog p { color: var(--soft); margin: 4px 0 12px; }
 dialog canvas { width: 320px; height: 320px; display: block; cursor: move; touch-action: none; }

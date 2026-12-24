@@ -52,6 +52,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await b.w.click('[data-tab=tienda]'); await b.w.click('[data-kind=mueble]'); await b.w.click('[data-item=planta]'); await b.w.click('[data-do=buy]'); await wait(300); assert.equal(b.saved().decor.length, 1);
   const pl = await b.w.locator('[data-piece=planta]').boundingBox(), px = b.saved().decor[0].x; await b.w.mouse.move(pl.x + pl.width / 2, pl.y + pl.height / 2); await b.w.mouse.down(); await b.w.mouse.move(pl.x - 40, pl.y + 140, { steps: 5 }); await b.w.mouse.up(); await wait(300); assert(b.saved().decor[0].x < px - 5);
   await b.w.click('[data-tab=juntos]'); await wait(2500); await a.w.click('[data-room=visit]'); await a.w.waitForSelector('#visit [data-piece=planta]'); await wait(200); await a.shot('5b-visita'); await a.w.click('#vsOk');
+  // ¿Estudiamos? Marcos invita, Ana dice que no; Marcos vuelve a invitar y cancela
+  await a.w.click('[data-room=invite]'); await b.w.waitForSelector('#invite[open]', { timeout: 9000 }); await wait(250); await b.shot('5c-invitacion'); await b.w.click('#inNo');
+  await a.w.waitForSelector('[data-room=invite]', { timeout: 9000 }); assert.match(await a.w.textContent('#toast'), /no puede ahora/);
+  await a.w.click('[data-room=invite]'); await b.w.waitForSelector('#invite[open]', { timeout: 9000 }); await a.w.click('[data-room=uninvite]'); await b.w.waitForSelector('#invite', { state: 'hidden', timeout: 9000 });
   // Ana estudia y Marcos se une
   let np = b.app.waitForEvent('window'); await b.w.click('[data-do=start]'); const pb = await np; await pb.waitForSelector('svg');
   await a.w.waitForSelector('[data-room=with]', { timeout: 9000 }); await wait(300); await a.shot('6-juntos');

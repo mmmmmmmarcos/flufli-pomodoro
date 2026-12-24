@@ -14,10 +14,10 @@ html, body { background: transparent; overflow: hidden; height: 100%; }
 /* Lo que dice y los botones van pegados a la cabeza: --lift es el hueco que deja el gorro. */
 #label { position: relative; z-index: 2; font: 600 13px/1.25 'Nunito Sans'; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 4px 11px; max-width: 236px; text-align: center; margin-bottom: calc(5px - var(--lift)); }
 .quiet #label { display: none; }
-.quiet #play:not([hidden]), .quiet #task:not([hidden]), .quiet #notice:not(:empty) { margin-bottom: calc(5px - var(--lift)); }
-#stage > #play, #stage > #task, #stage > #notice, #stage > #swap { position: relative; z-index: 2; }
-#swap { font: 600 13px 'Nunito Sans'; color: var(--ink); background: var(--tint); border: 2px solid var(--line); border-radius: 14px; padding: 4px 12px; margin-bottom: 5px; cursor: pointer; }
-#swap:hover { border-color: var(--pom); }
+.quiet #play:not([hidden]), .quiet #task:not([hidden]), .quiet #notice:not(:empty), .quiet #more:not([hidden]):has(~ #swap[hidden]) { margin-bottom: calc(5px - var(--lift)); }
+#stage > #play, #stage > #task, #stage > #notice, #stage > #swap, #stage > #more { position: relative; z-index: 2; }
+#swap, #more { font: 600 13px 'Nunito Sans'; color: var(--ink); background: var(--tint); border: 2px solid var(--line); border-radius: 14px; padding: 4px 12px; margin-bottom: 5px; cursor: pointer; }
+#swap:hover, #more:hover { border-color: var(--pom); }
 #grip { position: absolute; left: 207px; bottom: 168px; width: calc(28px / var(--k)); height: calc(28px / var(--k)); min-width: 20px; min-height: 20px; max-width: 46px; max-height: 46px; padding: 5px; background: var(--paper); color: var(--soft); border: 2px solid var(--line); border-radius: 50%; cursor: nesw-resize; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 5; touch-action: none; }
 #grip svg { display: block; width: 100%; height: 100%; }
 .near #grip, .sizing #grip, #grip:focus-visible { opacity: 1; pointer-events: auto; }

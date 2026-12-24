@@ -33,6 +33,7 @@ function tidy(raw) {
   s.friend = null; // vuelve a llegar al conectar
   s.deviceId = null; // cada ordenador tiene el suyo
   s.petPos = null;
+  s.invite = null;
   if (typeof s.customSound !== 'string') s.customSound = null;
   return migrate(s);
 }
