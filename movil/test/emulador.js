@@ -45,6 +45,8 @@ const open = () => sh(`am start -W -n ${PKG}/app.flufli.pomodoro.MainActivity`);
 
   console.log('Pantalla apagada y ahorro de batería al máximo');
   sh('input keyevent KEYCODE_SLEEP'); sh('dumpsys battery unplug'); sh('dumpsys deviceidle force-idle');
+  const cpu = () => sh(`cat /proc/${pid()}/stat`).split(') ')[1].split(' ').slice(11, 13).reduce((n, x) => n + +x, 0) / 100;
+  await wait(8); const c0 = cpu(); await wait(20); console.log('Procesador con la pantalla apagada:', ((cpu() - c0) / 20 * 100).toFixed(1) + ' %');
   await until('el timbre del estudio', () => rings().length === 1, 80);
   const late = (Date.now() - t0) / 1000 - 60; console.log('Suena con', late.toFixed(1), 's de diferencia:', rings()[0]); assert(late < 8);
   await until('que suene', () => /Sonando campanita/.test(log()), 10); assert(notes().some((x) => x.includes('A descansar')));
@@ -60,7 +62,10 @@ const open = () => sh(`am start -W -n ${PKG}/app.flufli.pomodoro.MainActivity`);
   open(); [w, b] = await page(); await wait(4); shot('5-reabierta');
   const s = await w.evaluate(async () => { const d = await flufli.init(); return { phase: d.session.phase, done: d.session.done, coins: d.state.coins, waiting: d.session.waiting }; });
   console.log(s); assert.equal(s.phase, 'restDone'); assert.equal(s.done, 1); assert.equal(s.coins, 1); assert.equal(rings().length, 2);
-  await w.evaluate(() => flufli.petClick()); await wait(2); await w.evaluate(() => flufli.pause()); await wait(2);
+  await w.evaluate(() => flufli.petClick()); await wait(2);
+  sh(`am broadcast -n ${PKG}/app.flufli.pomodoro.RelojReceiver -a app.flufli.MAS`); await wait(3);
+  const longer = await w.evaluate(async () => (await flufli.init()).session.left); console.log('Con 5 minutos más quedan', longer, 's'); assert(longer > 300 && longer <= 360);
+  await w.evaluate(() => flufli.pause()); await wait(2);
   assert(notes().some((x) => x.includes('En pausa'))); assert(!notes().some((x) => x.includes('Seguimos')));
   sh('input keyevent KEYCODE_BACK'); await wait(1); assert.equal(await w.evaluate(() => document.body.classList.contains('estudiando')), false); shot('6-app');
   for (const t of ['tienda', 'ajustes']) { await w.evaluate((x) => document.querySelector(`[data-tab=${x}]`).click(), t); await wait(1); shot('7-' + t); }

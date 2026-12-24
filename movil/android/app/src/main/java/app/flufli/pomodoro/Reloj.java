@@ -46,6 +46,12 @@ final class Reloj {
 
     static boolean waiting(JSONObject s) { String f = s.optString("phase"); return f.equals("studyDone") || f.equals("restDone") || f.equals("finished"); }
     static boolean running(JSONObject s) { return !waiting(s) && !s.optBoolean("paused"); }
+    /** Igual que Session.canExtend (src/core.js): hasta 6 veces por bloque. */
+    private static boolean canExtend(JSONObject s) { String f = s.optString("phase"); return (f.equals("study") || f.equals("studyDone")) && s.optInt("extra") < 6; }
+    /** Últimos 5 minutos de un bloque de 15 o más. */
+    private static boolean ending(JSONObject s) { return s.optString("phase").equals("study") && running(s) && s.optInt("study") >= 15 && s.optLong("endsAt") - System.currentTimeMillis() <= 5 * MIN + 1500; }
+    /** Quedan 5 minutos: cambia el texto de la notificación, sin sonido. */
+    static synchronized void warn(Context c) { JSONObject s = state(c); if (s != null && ending(s)) show(c, s); }
     private static String moment(JSONObject s) { return s == null ? "" : s.optString("phase") + s.optInt("done"); }
 
     /** La página dice cómo está la sesión. Devuelve false si hay algo pulsado que la página aún no sabe. */
@@ -78,10 +84,16 @@ final class Reloj {
             if (what.equals("pause")) {
                 if (!running(s)) return;
                 s.put("left", Math.max(1000, s.getLong("endsAt") - now)).put("paused", true);
+            } else if (what.equals("more")) {
+                if (!canExtend(s)) return;
+                if (waiting(s)) s.put("phase", "study").put("done", s.getInt("done") - 1).put("endsAt", now + 5 * MIN);
+                else if (s.optBoolean("paused")) s.put("left", s.getLong("left") + 5 * MIN);
+                else s.put("endsAt", s.getLong("endsAt") + 5 * MIN);
+                s.put("extra", s.optInt("extra") + 1);
             } else if (s.optBoolean("paused")) s.put("paused", false).put("endsAt", now + s.getLong("left"));
             else if (waiting(s)) {
                 boolean rest = s.getString("phase").equals("studyDone");
-                s.put("phase", rest ? "rest" : "study").put("endsAt", now + s.getLong(rest ? "rest" : "study") * MIN);
+                s.put("phase", rest ? "rest" : "study").put("extra", 0).put("endsAt", now + s.getLong(rest ? "rest" : "study") * MIN);
             } else return;
             long id = prefs(c).getLong("ultimo", 0) + 1;
             JSONArray diary = events(c, 0).put(new JSONObject().put("id", id).put("at", now).put("what", what));
@@ -122,12 +134,17 @@ final class Reloj {
     private static void schedule(Context c, JSONObject s) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         PendingIntent p = broadcast(c, RelojReceiver.ALARMA);
+        PendingIntent w = broadcast(c, RelojReceiver.AVISO);
         am.cancel(p);
+        am.cancel(w);
         if (s == null || !running(s)) return;
         long at = s.optLong("endsAt");
         // La de despertador es la única que ni el ahorro de batería ni Doze retrasan.
         if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, open(c)), p);
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
+        long five = at - 5 * MIN;
+        // El aviso no tiene prisa: Android puede juntarlo con otras cosas para no gastar.
+        if (s.optString("phase").equals("study") && s.optInt("study") >= 15 && five > System.currentTimeMillis()) am.setWindow(AlarmManager.RTC_WAKEUP, five, 20000, w);
     }
 
     private static void clear(Context c) {
@@ -172,7 +189,7 @@ final class Reloj {
         if (face != null) n.setLargeIcon(face);
         int done = s.optInt("done"), blocks = s.optInt("blocks");
         switch (phase) {
-            case "studyDone": n.setContentTitle("¡A descansar!").setContentText("Bloque " + done + " de " + blocks + " terminado").addAction(0, "Empezar el descanso", broadcast(c, RelojReceiver.SEGUIR)); break;
+            case "studyDone": n.setContentTitle("¡A descansar!").setContentText("Bloque " + done + " de " + blocks + " terminado").addAction(0, "Empezar el descanso", broadcast(c, RelojReceiver.SEGUIR)).addAction(0, "5 minutos más", broadcast(c, RelojReceiver.MAS)); break;
             case "restDone": n.setContentTitle("¿Seguimos?").setContentText("Toca el bloque " + (done + 1) + " de " + blocks).addAction(0, "Empezar el bloque", broadcast(c, RelojReceiver.SEGUIR)); break;
             case "finished": n.setContentTitle("¡Programa completado!").setContentText("Abre Flufli para ver lo que has ganado"); break;
             default:
@@ -181,8 +198,11 @@ final class Reloj {
                 if (s.optBoolean("paused")) {
                     long sec = (s.optLong("left") + 999) / 1000;
                     n.setContentTitle("En pausa, quedan " + String.format(Locale.ROOT, "%d:%02d", sec / 60, sec % 60)).setContentText(where).addAction(0, "Reanudar", broadcast(c, RelojReceiver.SEGUIR));
-                } else n.setContentTitle(where).setContentText(rest ? "Con " + name : name + " estudia contigo").setShowWhen(true).setWhen(s.optLong("endsAt")).setUsesChronometer(true).setChronometerCountDown(true)
+                } else {
+                    n.setContentTitle(ending(s) ? "Quedan 5 minutos" : where).setContentText(rest ? "Con " + name : name + " estudia contigo").setShowWhen(true).setWhen(s.optLong("endsAt")).setUsesChronometer(true).setChronometerCountDown(true)
                     .addAction(0, "Pausar", broadcast(c, RelojReceiver.PAUSAR));
+                    if (canExtend(s)) n.addAction(0, "+5 min", broadcast(c, RelojReceiver.MAS));
+                }
         }
         return n.build();
     }

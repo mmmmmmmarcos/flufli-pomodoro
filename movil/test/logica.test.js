@@ -44,6 +44,15 @@ test('con la app dormida, lo pulsado en la notificación cuenta a su hora', (t) 
   assert.equal(e.session.left, 8 * M);
   assert.equal(state.coins, 12);
 });
+test('«+5 min» en la notificación, estudiando y al sonar el timbre', (t) => {
+  const t0 = +new Date(2026, 11, 23, 10);
+  t.mock.timers.enable({ apis: ['Date'], now: t0 });
+  const { e, state } = make();
+  e.calls.start();
+  at(t, t0 + 25 * M); // 10 + 5, suena a los 15; a los 17, cinco más: acaba a los 22
+  e.replay([{ at: t0 + 8 * M, what: 'more' }, { at: t0 + 17 * M, what: 'more' }]);
+  assert.equal(e.session.phase, 'studyDone'); assert.equal(e.session.done, 1); assert.equal(state.coins, 20);
+});
 test('la pausa de la notificación no suma minutos', (t) => {
   const t0 = +new Date(2026, 11, 23, 10);
   t.mock.timers.enable({ apis: ['Date'], now: t0 });

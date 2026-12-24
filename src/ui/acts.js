@@ -56,5 +56,5 @@ const Acts = (() => {
     later();
     if (state.lively) play(ALONE[alone++ % ALONE.length]);
   }, 1000);
-  return { studying, touch, hover, play, line: () => says, mood: () => (now && studying() ? DO[now][1] : null) };
+  return { studying, say, touch, hover, play, line: () => says, mood: () => (now && studying() ? DO[now][1] : null) };
 })();

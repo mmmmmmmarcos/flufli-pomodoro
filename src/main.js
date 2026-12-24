@@ -138,6 +138,7 @@ const host = {
   openPet() { zoomed = false; createPet(); },
   closePet() { const p = pet; pet = null; endDrag(); if (p && !p.isDestroyed()) p.destroy(); },
   placePet(resized) { if (!drag || resized) placePet(); if (resized) send(pet, 'scale', petScale()); },
+  attention() { if (win) win.flashFrame(true); },
   raisePet() { if (pet) pet.moveTop(); },
   showWindow, hideWindow() { if (win) win.hide(); },
   fetchText: fetchIcs, copy: (t) => clipboard.writeText(t),

@@ -87,3 +87,8 @@ dialog { max-width: calc(100vw - 20px); max-height: calc(100dvh - 24px - var(--t
 .permiso small { display: block; color: var(--soft); font-size: 13.5px; }
 .permiso b { color: var(--soft); }
 .permisos { margin-bottom: 16px; }
+
+/* Ahorro de batería: quieto salvo cuando el cuerpo lleva .vivo (lo pone movil.js cada 20 segundos). Los gestos y saltos no cambian. */
+.flufli .body, .flufli .blink, .swim { animation-play-state: paused; }
+.vivo .flufli .body, .vivo .flufli .blink, .vivo .swim { animation-play-state: running; }
+.ringing .flufli .body { animation: hop .7s ease-in-out 40; }

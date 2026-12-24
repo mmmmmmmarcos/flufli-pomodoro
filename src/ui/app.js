@@ -121,6 +121,29 @@ function visit() {
   $('vsRoom').innerHTML = `${drawScene(f.worn.bg || 'habitacion')}${decorHTML(f.decor, state.dark)}<div class="who">${drawFlufli({ face: f.face, worn: f.worn, mood: f.online && f.phase !== 'rest' ? 'ok' : 'sleep', uid: 'visita' })}</div>`;
   $('visit').showModal();
 }
+/** La otra persona quiere empezar a la vez. Se pregunta una vez por invitación. */
+let asked = 0;
+function invited() {
+  const i = link.invited, d = $('invite');
+  if (!i || session) { if (d.open) d.close(); return; }
+  if (i.ts === asked) return;
+  asked = i.ts;
+  $('inTitle').textContent = `${link.friend ? link.friend.name : 'Tu compañía'} te pregunta: ¿estudiamos?`;
+  $('inText').textContent = `${i.program.name}: ${i.program.study} minutos y ${i.program.rest} de descanso, ${plural(i.program.blocks, 'bloque', 'bloques')}. Si aceptas, empezáis los dos a la vez.`;
+  d.showModal();
+}
+$('inNo').onclick = () => { $('invite').close(); flufli.answer(false); };
+$('inYes').onclick = () => { $('invite').close(); Sound.stop(); if (hearing) hear(false); flufli.answer(true); };
+$('rcOk').onclick = () => $('recap').close();
+function recap(r) {
+  const [y, m, d] = r.best.split('-').map(Number), diff = r.total - r.before;
+  $('rcTotal').textContent = hours(r.total * 60000);
+  const lines = [`Estudiaste ${plural(r.days, 'día', 'días')}`, `Tu mejor día fue el ${new Date(y, m - 1, d, 12).toLocaleDateString('es', { weekday: 'long' })}, con ${hours(r.bestMin * 60000)}`];
+  if (r.before && diff) lines.push(`${hours(Math.abs(diff) * 60000)} ${diff > 0 ? 'más' : 'menos'} que la semana anterior`);
+  if (r.weak) lines.push(r.weak.min ? `La que menos tocaste: ${r.weak.name}, ${hours(r.weak.min * 60000)}` : `A ${r.weak.name} no le dedicaste tiempo`);
+  $('rcList').innerHTML = lines.map((t) => `<li>${esc(t)}</li>`).join('');
+  $('recap').showModal();
+}
 $('vsOk').onclick = () => $('visit').close();
 $('actions').addEventListener('click', async (e) => {
   const what = e.target.dataset.do;
@@ -290,10 +313,13 @@ const views = {
     const name = esc(f.name), theirs = f.week.key === g.weekKey ? f.week.min : 0, sum = g.week + theirs, pc = (x) => Math.min(100, (x / state.joint.min) * 100);
     const mood = f.phase === 'rest' || !f.online ? 'sleep' : 'ok';
     const seen = () => { const d = new Date(f.ts), t = d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }); return key(d) === key(new Date()) ? `hoy a las ${t}` : `el ${d.toLocaleDateString('es', { day: 'numeric', month: 'long' })}`; };
-    const says = !f.online ? `Última vez ${seen()}` : f.paused ? 'En pausa' : { study: `Estudiando, quedan ${ends(f)}`, rest: `Descansando, quedan ${ends(f)}`, studyDone: 'A punto de descansar', restDone: 'A punto de volver', finished: 'Ha terminado un programa', idle: 'Tiene la app abierta' }[f.phase];
+    const busy = f.online && ['study', 'studyDone', 'rest', 'restDone'].includes(f.phase);
+    const ask = session || busy ? '' : link.waiting ? '<button class="plain" data-room="uninvite">Cancelar la invitación</button>' : `<button class="go" data-room="invite"${f.invites && link.connected ? '' : ' disabled'}>¿Estudiamos?</button>`;
+    const says = link.waiting ? 'esperando a que acepte. Empezaréis a la vez' : !f.online ? `Última vez ${seen()}` : f.paused ? 'En pausa' : { study: `Estudiando, quedan ${ends(f)}`, rest: `Descansando, quedan ${ends(f)}`, studyDone: 'A punto de descansar', restDone: 'A punto de volver', finished: 'Ha terminado un programa', idle: 'Tiene la app abierta' }[f.phase];
     return `<div class="duo">${drawScene(state.worn.bg, true)}<figure>${drawFlufli({ face: state.face, worn: state.worn, uid: 'yo' })}<figcaption>${esc(state.name)}</figcaption></figure><figure class="${f.online ? '' : 'away'}">${drawFlufli({ face: f.face, worn: f.worn, mood, uid: 'el' })}<figcaption>${name}</figcaption></figure></div>
       <p class="says">${name}: ${says}</p>${net}
-      <div class="row">${f.canJoin ? `<button class="go" data-room="with">Unirme a su bloque</button>` : ''}<button class="plain" data-room="cheer"${f.online && link.connected ? '' : ' disabled'}>Mandar ánimos</button><button class="plain" data-room="note"${f.notes ? '' : ' disabled'}>Escribir una nota</button>${f.level >= 7 ? '<button class="plain" data-room="visit">Visitar su habitación</button>' : ''}</div>
+      <div class="row">${ask}${f.canJoin ? `<button class="go" data-room="with">Unirme a su bloque</button>` : ''}<button class="plain" data-room="cheer"${f.online && link.connected ? '' : ' disabled'}>Mandar ánimos</button><button class="plain" data-room="note"${f.notes ? '' : ' disabled'}>Escribir una nota</button>${f.level >= 7 ? '<button class="plain" data-room="visit">Visitar su habitación</button>' : ''}</div>
+      ${f.invites || session || busy ? '' : `<p class="hint">Para empezar a la vez, ${name} tiene que actualizar su Flufli.</p>`}
       ${f.notes ? '' : `<p class="hint">Para mandar notas, ${name} tiene que actualizar su Flufli.</p>`}
       ${notesPanel(name)}
       <h2>Meta de esta semana</h2>
@@ -476,6 +502,8 @@ async function roomAction(what) {
   if (what === 'copy') { flufli.copyCode(); toast('Código copiado'); }
   if (what === 'with') { Sound.stop(); flufli.startWith(); }
   if (what === 'cheer') toast((await flufli.cheer()) ? `Ánimos enviados a ${link.friend.name}` : 'Espera unos segundos antes de mandar más');
+  if (what === 'invite') { Sound.stop(); toast((await flufli.invite(true)) ? `${link.friend.name} tiene 10 minutos para aceptar` : 'No se ha podido invitar. Comprueba la conexión.'); }
+  if (what === 'uninvite') flufli.invite(false);
   if (what === 'visit') visit();
   if (what === 'note') Editor.open(link.friend.name);
   if (what === 'leave') $('leave').showModal();
@@ -622,7 +650,8 @@ function notice(list) {
   if (list.length) toast(list.length > 3 ? `Tienes ${list.length} premios nuevos. Míralos en Logros.` : list.join('\n'));
 }
 flufli.onNotice(notice);
-flufli.onFriend((f) => { link = f; if (data) render(); });
+flufli.onFriend((f) => { link = f; if (data) { render(); invited(); } });
+flufli.onRecap(recap);
 flufli.onNotes((m) => { mail = m; if (data) render(); });
 flufli.onCompose(() => { if (!link.friend) return; $('tabs').querySelector('[data-tab=juntos]').click(); Editor.open(link.friend.name); });
 flufli.onUpdate((u) => { update = u; if (data) render(); });
@@ -630,4 +659,4 @@ $('update').lastElementChild.onclick = () => flufli.installUpdate();
 flufli.onSummary((s) => {
   if (s.minutes) toast(`${s.bonus ? '¡Programa completo! ' : ''}Has estudiado ${plural(s.minutes, 'minuto', 'minutos')} y ganado ${plural(s.earned, 'moneda', 'monedas')}`);
 });
-flufli.init().then((d) => { data = d; update = d.update; state = d.state; session = d.session; link = d.friend; mail = d.notes; render(true); notice(d.notices); });
+flufli.init().then((d) => { data = d; update = d.update; state = d.state; session = d.session; link = d.friend; mail = d.notes; render(true); notice(d.notices); invited(); });

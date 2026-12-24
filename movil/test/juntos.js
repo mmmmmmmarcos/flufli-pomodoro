@@ -4,6 +4,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), net = 
 const t = require('../../src/together'), { defaults } = require('../../src/core');
 const WWW = path.join(__dirname, '../www'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const listen = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(s.address().port)));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(what, fn) { for (let i = 0; i < 100; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error('No llega: ' + what); }
 (async () => {
   const broker = await Aedes.createBroker(), tcp = await listen(net.createServer(broker.handle)), hs = http.createServer();
@@ -20,7 +21,7 @@ async function until(what, fn) { for (let i = 0; i < 100; i++) { if (await fn())
     window.FlufliNativo = { readFile: async ({ name }) => ({ text: localStorage.getItem(K + name) }), writeFile: async ({ name, text }) => localStorage.setItem(K + name, text), sync: nada, drain: async () => ({ events: [] }), status: async () => ({ notifications: true, exact: true, battery: true, debug: true }), keepOn: nada, theme: nada, addListener() {} };
   }, `ws://127.0.0.1:${wsp}`);
   const code = t.newCode(), seen = {}, notes = [];
-  const pc = t.connect({ code, id: 'pc', brokers: [`mqtt://127.0.0.1:${tcp}`], me: () => ({ name: 'Ordenador', worn: defaults().worn, decor: [], phase: 'idle', joint: { min: 600, at: 0 }, notes: true, level: 999, owned: [], got: [], read: [] }), onStatus() {}, onCheer() { seen.cheer = true; }, onFriend(f) { seen.friend = f; }, onNote(n) { notes.push(n); } });
+  const pc = t.connect({ code, id: 'pc', brokers: [`mqtt://127.0.0.1:${tcp}`], me: () => ({ name: 'Ordenador', worn: defaults().worn, decor: [], phase: 'idle', joint: { min: 600, at: 0 }, notes: true, invites: true, level: 999, owned: [], got: [], read: [] }), onStatus() {}, onCheer() { seen.cheer = true; }, onFriend(f) { seen.friend = f; }, onNote(n) { notes.push(n); }, onInvite(i) { seen.invite = i; }, onAnswer(a) { seen.answer = a; } });
   await p.goto(`http://127.0.0.1:${port}/`); await p.waitForSelector('.prog'); await p.click('[data-tab=juntos]');
   await p.fill('#joinForm input', t.showCode(code)); await p.click('#joinForm button');
   await until('el móvil al ordenador', () => seen.friend); assert.equal(seen.friend.name, 'Flufli');
@@ -30,6 +31,20 @@ async function until(what, fn) { for (let i = 0; i < 100; i++) { if (await fn())
   pc.sendNote({ ts: Date.now(), slot: 0, text: 'Mucha suerte', paper: 1 }); await until('la nota del ordenador', async () => (await p.evaluate(() => flufli.init())).notes.in.length === 1);
   await p.reload(); await p.waitForSelector('.prog'); await p.click('[data-tab=juntos]'); await until('volver tras reabrir', async () => /Ordenador/.test(await p.textContent('#panel')));
   await until('la conexión', async () => (await p.evaluate(() => flufli.init())).friend.connected);
+  // ¿Estudiamos? El móvil invita, el ordenador acepta y el móvil empieza.
+  const phase = () => p.evaluate(async () => (await flufli.init()).session?.phase);
+  await p.click('[data-room=invite]'); await until('la invitación', () => seen.invite); assert.equal(seen.invite.program.study, 25); await p.waitForSelector('[data-room=uninvite]');
+  await p.evaluate(() => localStorage.setItem('guia', '1'));
+  pc.answer({ to: seen.invite.ts, yes: true }); await until('empezar los dos', async () => (await phase()) === 'study');
+  // Pantalla apagada: el móvil se desconecta para no gastar, pero al otro lado sigue estudiando.
+  await until('que se sepa que estudia', () => seen.friend.phase === 'study');
+  await p.evaluate(() => { window.oculta = true; Object.defineProperty(document, 'hidden', { get: () => window.oculta }); document.dispatchEvent(new Event('visibilitychange')); });
+  await until('la desconexión', () => broker.connectedClients === 1); const far = t.presume(seen.friend, Date.now() + 15 * 60000); assert.equal(far.online, true); assert.equal(far.phase, 'study');
+  await p.evaluate(() => { window.oculta = false; document.dispatchEvent(new Event('visibilitychange')); }); await until('volver a conectar', () => broker.connectedClients === 2);
+  await p.evaluate(() => flufli.stop());
+  // Y al revés: invita el ordenador.
+  await wait(400); pc.invite({ ts: Date.now(), program: { name: 'Corto', study: 10, rest: 2, blocks: 3 } }); await p.waitForSelector('#invite[open]'); await p.screenshot({ path: path.join(__dirname, '../resultados/invitacion.png') }).catch(() => {});
+  await p.click('#inYes'); await until('la respuesta', () => seen.answer && seen.answer.yes); assert.equal(await phase(), 'study'); await p.evaluate(() => flufli.stop()); await wait(300);
   // El otro sentido: el código se crea en el móvil.
   await p.evaluate(() => flufli.leaveRoom()); await p.click('[data-room=create]'); await p.waitForSelector('.code span'); assert(t.parseCode(await p.textContent('.code span')));
   await p.screenshot({ path: path.join(__dirname, '../resultados/juntos.png') }).catch(() => {});

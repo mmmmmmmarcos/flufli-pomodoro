@@ -73,7 +73,7 @@ async function sync(session) {
   const s = store.state, now = session && { ...engine.live(), state: undefined };
   const r = await Nativo.sync(session ? {
     on: true, ack, phase: now.phase, paused: now.paused, at: now.at, left: Math.round(now.left), done: now.done,
-    blocks: now.program.blocks, study: now.program.study, rest: now.program.rest, earned: now.earned,
+    extra: now.extra || 0, blocks: now.program.blocks, study: now.program.study, rest: now.program.rest, earned: now.earned,
     name: s.name, bellStudy: s.bellStudy, bellRest: s.bellRest, volume: s.volume, loud: s.loudBell,
   } : { on: false, ack });
   if (r && r.stale) catchUp(); // se pulsó algo en la notificación justo ahora
@@ -87,6 +87,7 @@ async function catchUp() {
   replaying = true;
   try { engine.replay(events); } finally { replaying = false; busy = false; }
   if (events.length || engine.session) sync(engine.session);
+  if (document.hidden) { engine.reconnect(); engine.disconnect(9000); } // se avisa a la otra persona y a dormir
 }
 
 /* ---------- Flufli en la notificación ---------- */
@@ -122,10 +123,25 @@ function layout() {
   send('pet', 'scale', zoomK);
 }
 const studying = (on) => { document.body.classList.toggle('estudiando', on); keepOn(); };
-const keepOn = () => Nativo.keepOn({ on: !!engine && !!engine.session && store.state.keepOn && document.body.classList.contains('estudiando') });
+/** Pantalla encendida solo si se ha pedido. Al minuto sin tocarla baja el brillo: es lo que más gasta. */
+let dimTimer;
+function keepOn() {
+  const on = !!engine && !!engine.session && store.state.keepOn && document.body.classList.contains('estudiando');
+  clearTimeout(dimTimer);
+  Nativo.keepOn({ on, dim: false });
+  if (on) dimTimer = setTimeout(() => Nativo.keepOn({ on: true, dim: true }), 60000);
+}
+/** Flufli respira un rato y descansa otro: animarlo sin parar obliga a redibujar la pantalla 60 veces por segundo o más. */
+setInterval(() => {
+  if (document.hidden) return;
+  const f = $('mascota'), study = document.body.classList.contains('estudiando'), doc = study ? f && f.contentDocument : document;
+  if (!doc || !doc.body) return;
+  doc.body.classList.add('vivo');
+  setTimeout(() => doc.body && doc.body.classList.remove('vivo'), 5500);
+}, 20000);
 let shown = '';
 function bar(s) {
-  const html = !s ? '' : `${s.waiting ? '' : `<button class="plain" data-movil="pausa">${s.paused ? 'Reanudar' : 'Pausar'}</button>`}<button class="plain" data-movil="menu">Opciones</button><button class="plain" data-movil="app">Ver la app</button>`;
+  const html = !s ? '' : `${s.canExtend && (s.phase === 'studyDone' || (s.long && s.left <= 300 && !s.paused)) ? '<button class="plain" data-movil="mas">+5 min</button>' : ''}${s.waiting ? '' : `<button class="plain" data-movil="pausa">${s.paused ? 'Reanudar' : 'Pausar'}</button>`}<button class="plain" data-movil="menu">Opciones</button><button class="plain" data-movil="app">Ver la app</button>`;
   if (html !== shown) { shown = html; $('mandos').innerHTML = html; }
 }
 /** Las mismas opciones que el menú del botón derecho en el ordenador. */
@@ -180,11 +196,11 @@ const permRows = () => permRow(perms.notifications, 'Notificaciones', 'Para ver 
 window.mobileSettings = () => {
   const s = store.state, check = (k, t) => `<label class="check"><input type="checkbox" data-check-set="${k}"${s[k] ? ' checked' : ''}> ${t}</label>`;
   return `<div class="set"><span>En silencio</span><div class="row">${check('loudBell', 'Que suene aunque el móvil esté en silencio')}</div><p class="hint">Si no, en silencio solo vibra. Con auriculares, el timbre suena solo por ellos.</p></div>
-    <div class="set"><span>Pantalla</span><div class="row">${check('keepOn', 'No apagarla mientras se ve la mascota de estudio')}</div></div>
+    <div class="set"><span>Pantalla</span><div class="row">${check('keepOn', 'No apagarla mientras se ve la mascota de estudio')}</div><p class="hint">Gasta más batería. Al minuto baja el brillo; toca la pantalla para verla bien.</p></div>
     <h2>Permisos</h2><div class="permisos">${permRows()}</div>`;
 };
 const actions = {
-  pausa: () => engine.calls.pause(), menu: () => openMenu(false), app: () => studying(false),
+  pausa: () => engine.calls.pause(), mas: () => engine.calls.extend(), menu: () => openMenu(false), app: () => studying(false),
   'p-notif': () => Nativo.askNotifications(), 'p-exacta': () => Nativo.open({ what: 'exact' }), 'p-bateria': () => Nativo.open({ what: 'battery' }),
   'p-instalar': () => Nativo.open({ what: 'install' }),
   'p-auto': () => Nativo.open({ what: 'autostart' }), 'p-ahorro': () => Nativo.open({ what: 'saver' }),
@@ -242,7 +258,7 @@ window.flufliPet = bridge('pet', {
   init: () => engine.calls.init('pet'), petMenu: openMenu,
   petDown() { stroke = false; }, petUp(cancel) { if (!cancel && !stroke) engine.calls.petClick(); },
 });
-window.flufliDedo = { down(e) { from = e; stroke = false; }, move(e) { if (from && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 14) stroke = true; }, up() { from = null; } };
+window.flufliDedo = { down(e) { keepOn(); from = e; stroke = false; }, move(e) { if (from && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 14) stroke = true; }, up() { from = null; } };
 /** Botón Atrás. false: no hay nada que cerrar y la app se va al fondo. */
 window.flufliAtras = () => {
   const d = [...document.querySelectorAll('dialog[open]')].pop();
@@ -260,6 +276,7 @@ ready = (async () => {
   if (live && Date.now() - live.at > 6 * 3600e3) { live.at = Date.now(); if (!['studyDone', 'restDone', 'finished'].includes(live.phase)) live.paused = true; ack = Math.max(ack, (await Nativo.drain({ ack })).events.reduce((n, e) => e.id, 0)); }
   engine.resume(live);
   engine.start();
+  if (document.hidden) engine.awake(false);
   await catchUp();
   if (!engine.session) sync(null);
   await refreshPerms();
@@ -270,4 +287,7 @@ $('guia').querySelector('.go').onclick = () => $('guia').close();
 ready.catch((e) => console.error('Al arrancar:', e && e.stack));
 Nativo.addListener('accion', catchUp);
 addEventListener('resize', layout);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (store) store.save(); return; } catchUp(); if (engine) { engine.reconnect(); refreshPerms(); } });
+document.addEventListener('pointerdown', keepOn, true);
+document.addEventListener('visibilitychange', () => { if (!engine) return;
+  if (document.hidden) { store.save(); engine.awake(false); engine.disconnect(engine.inviting() ? 600000 : 4000); clearTimeout(dimTimer); return; }
+  catchUp(); engine.awake(true); engine.reconnect(); refreshPerms(); keepOn(); });

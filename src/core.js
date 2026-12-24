@@ -26,6 +26,7 @@ function defaults() {
     subjects: [], subjectId: null, bySubject: {}, exams: [], examTold: null, icsUrl: null,
     room: null, deviceId: null, friend: null, showFriend: true, lively: true, sharePhoto: false, faceSmall: null,
     joint: { min: 600, at: 0 }, jointPaid: null, loudBell: false, keepOn: false,
+    weekSeen: null, invite: null, inviteSeen: 0,
   };
 }
 
@@ -155,6 +156,7 @@ function applySettings(s, patch) {
 
 /* Fases: study -> studyDone (suena, espera clic) -> rest -> restDone (suena, espera clic) -> study ...
    Al acabar el último bloque: finished. */
+const EXTRA = { min: 5, max: 6 };
 class Session {
   /** join: { left, done } para engancharse al bloque que ya lleva la otra persona. */
   constructor(state, program, join) {
@@ -174,6 +176,7 @@ class Session {
   start(phase) {
     this.phase = phase;
     this.play = null; // lo que se ha hecho con la mascota en este descanso
+    this.extra = 0; // veces que se ha alargado este bloque
     this.left = (phase === 'study' ? this.program.study : this.program.rest) * MIN;
   }
   get waiting() { return ['studyDone', 'restDone', 'finished'].includes(this.phase); }
@@ -218,6 +221,15 @@ class Session {
     if (this.phase === 'finished') return 'end';
     return 'pet';
   }
+  /** 5 minutos más: mientras se estudia, o justo al sonar el timbre. */
+  get canExtend() { return (this.phase === 'study' || this.phase === 'studyDone') && this.extra < EXTRA.max; }
+  extend() {
+    if (!this.canExtend) return false;
+    if (this.phase === 'studyDone') { this.phase = 'study'; this.done--; this.left = 0; }
+    this.extra++;
+    this.left += EXTRA.min * MIN;
+    return true;
+  }
   /** Se puede cambiar en cuanto acaba un bloque de estudio; el nuevo empieza desde su bloque 1. */
   get canSwitch() { return ['studyDone', 'rest', 'restDone'].includes(this.phase); }
   switchProgram(p) {
@@ -232,9 +244,9 @@ class Session {
   static restore(state, snap) { const { at, ...rest } = snap; return Object.assign(new Session(state, snap.program), rest); }
   view() {
     return {
-      phase: this.phase, paused: this.paused, waiting: this.waiting, canSwitch: this.canSwitch,
+      phase: this.phase, paused: this.paused, waiting: this.waiting, canSwitch: this.canSwitch, canExtend: this.canExtend, long: this.program.study >= 15,
       left: Math.ceil(this.left / 1000), done: this.done, blocks: this.program.blocks,
-      total: (this.phase === 'rest' ? this.program.rest : this.program.study) * 60,
+      total: (this.phase === 'rest' ? this.program.rest : this.program.study + this.extra * EXTRA.min) * 60,
       program: this.program.name, programId: this.program.id,
       play: this.play, earned: this.earned, bonus: this.bonus || 0, minutes: Math.floor(this.studiedMs / MIN),
     };

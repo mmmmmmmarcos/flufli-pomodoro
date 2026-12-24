@@ -95,8 +95,12 @@ public class FlufliPlugin extends Plugin {
     /* ---------- Pantalla ---------- */
     @PluginMethod
     public void keepOn(PluginCall call) {
-        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
-        getActivity().runOnUiThread(() -> { if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false)), dim = on && Boolean.TRUE.equals(call.getBoolean("dim", false));
+        getActivity().runOnUiThread(() -> {
+            WindowManager.LayoutParams p = getActivity().getWindow().getAttributes();
+            p.screenBrightness = dim ? 0.02f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+            getActivity().getWindow().setAttributes(p);
+            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
         call.resolve();
     }
     @PluginMethod
