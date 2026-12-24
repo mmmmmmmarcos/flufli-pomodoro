@@ -43,7 +43,7 @@ async function until(what, fn) { for (let i = 0; i < 100; i++) { if (await fn())
   await p.evaluate(() => { window.oculta = false; document.dispatchEvent(new Event('visibilitychange')); }); await until('volver a conectar', () => broker.connectedClients === 2);
   await p.evaluate(() => flufli.stop());
   // Y al revés: invita el ordenador.
-  await wait(400); pc.invite({ ts: Date.now(), program: { name: 'Corto', study: 10, rest: 2, blocks: 3 } }); await p.waitForSelector('#invite[open]'); await p.screenshot({ path: path.join(__dirname, '../resultados/invitacion.png') }).catch(() => {});
+  await wait(400); pc.invite({ ts: Date.now(), program: { name: 'Corto', study: 10, rest: 2, blocks: 3 } }); await p.waitForSelector('#invite[open]'); fs.mkdirSync(path.join(__dirname, '../resultados'), { recursive: true }); await p.screenshot({ path: path.join(__dirname, '../resultados/invitacion.png') });
   await p.click('#inYes'); await until('la respuesta', () => seen.answer && seen.answer.yes); assert.equal(await phase(), 'study'); await p.evaluate(() => flufli.stop()); await wait(300);
   // El otro sentido: el código se crea en el móvil.
   await p.evaluate(() => flufli.leaveRoom()); await p.click('[data-room=create]'); await p.waitForSelector('.code span'); assert(t.parseCode(await p.textContent('.code span')));

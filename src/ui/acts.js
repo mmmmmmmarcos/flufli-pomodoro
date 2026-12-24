@@ -22,11 +22,11 @@ const Acts = (() => {
     end = setTimeout(() => { stop(); draw(); }, DO[name][0]);
   }
   /** Una frase corta en el sitio de siempre: no tapa la cuenta atrás ni mueve nada. */
-  function say(text) {
+  function say(text, ms = 3200) {
     says = text;
     window.render();
     clearTimeout(sayTimer);
-    sayTimer = setTimeout(() => { says = ''; window.render(); }, 3200);
+    sayTimer = setTimeout(() => { says = ''; window.render(); }, ms);
   }
   function phrase() {
     const m = Math.ceil(session.left / 60), l = ['¡Tú puedes!', 'Vas muy bien', 'Aquí sigo contigo', 'Un poquito más', 'Poco a poco', m > 1 ? `Solo ${m} minutos más` : '¡Ya casi está!'];

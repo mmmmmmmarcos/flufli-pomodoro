@@ -36,7 +36,7 @@ function render() {
   $('swap').hidden = !(s.waiting && s.canSwitch);
   const near5 = s.phase === 'study' && !s.paused && s.long && s.left <= 300;
   $('more').hidden = !(s.canExtend && (near5 || s.phase === 'studyDone'));
-  if (near5 && lastLeft > 300) { lastLeft = s.left; Acts.say('Quedan 5 minutos'); }
+  if (near5 && lastLeft > 300) { lastLeft = s.left; Acts.say('Quedan 5 minutos', 10000); }
   lastLeft = s.left;
   $('pet').setAttribute('aria-label', `${state.name}. ${$('label').textContent}`);
   document.body.classList.toggle('ringing', s.waiting);
