@@ -327,7 +327,7 @@ const views = {
       <h2>Tus datos</h2>
       <div class="set"><span>Copia</span><div class="row"><button class="plain" data-backup="save"${session ? ' disabled' : ''}>Guardar copia</button><button class="plain" data-backup="load"${session ? ' disabled' : ''}>Recuperar copia</button></div><p class="hint">Sirve para pasar a otro ordenador tus monedas, horas, asignaturas, notas y mascota. Guárdala en un sitio privado: incluye tu foto y el código de Juntos. ${data.mobile ? '' : 'Además, cada día se guarda una copia automática en este ordenador.'}</p></div>
       <h2>Versión</h2>
-      <div class="set"><span>${esc(data.version)}</span>${data.mobile ? '' : `<div class="row"><button class="plain" data-check${update && ['checking', 'downloading', 'ready'].includes(update.state) ? ' disabled' : ''}>Buscar actualizaciones</button></div>`}<p class="hint">${data.mobile ? 'Versión de prueba para Android. Aún no se actualiza sola.' : updateText()}</p></div>`;
+      <div class="set"><span>${esc(data.version)}</span><div class="row"><button class="plain" data-check${update && ['checking', 'downloading', 'ready'].includes(update.state) ? ' disabled' : ''}>Buscar actualizaciones</button></div><p class="hint">${updateText()}</p></div>`;
   },
 };
 function dayDetail(k) {
@@ -391,8 +391,8 @@ function updateText() {
   return {
     checking: 'Buscando una versión nueva.',
     latest: 'Tienes la última versión.',
-    downloading: `Descargando la versión ${esc(update.version)}: ${update.percent} %`,
-    ready: `La versión ${esc(update.version)} está lista. Se instala al cerrar la app.`,
+    downloading: `Descargando la versión ${esc(update.version)}${update.percent ? `: ${update.percent} %` : ''}`,
+    ready: `La versión ${esc(update.version)} está lista. ${data.mobile ? 'Se instala sola al salir de la app, si no estás estudiando.' : 'Se instala al cerrar la app.'}`,
     error: 'No se pudo buscar o descargar la actualización. Comprueba tu conexión y vuelve a intentarlo.',
   }[update.state];
 }

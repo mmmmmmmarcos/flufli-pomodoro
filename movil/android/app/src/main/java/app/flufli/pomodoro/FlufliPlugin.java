@@ -111,13 +111,29 @@ public class FlufliPlugin extends Plugin {
         call.resolve();
     }
 
+    /* ---------- Actualizaciones ---------- */
+    /** state: "tap" (hay que confirmarla) o "error". */
+    static void updated(String state) { FlufliPlugin p = me; if (p != null) p.notifyListeners("actualizacion", new JSObject().put("state", state)); }
+    static Activity activity() { FlufliPlugin p = me; return p == null ? null : p.getActivity(); }
+    @PluginMethod
+    public void update(PluginCall call) {
+        // En otro hilo: el reloj no puede esperar a una descarga.
+        new Thread(() -> { try { Actualizar.download(getContext(), call.getString("url", ""), call.getString("sha256", "")); call.resolve(); } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); } }).start();
+    }
+    @PluginMethod
+    public void install(PluginCall call) {
+        boolean ask = Boolean.TRUE.equals(call.getBoolean("ask", false)), manual = Boolean.TRUE.equals(call.getBoolean("manual", false));
+        new Thread(() -> { try { if (manual) Actualizar.byHand(getActivity()); else Actualizar.install(getContext(), ask); call.resolve(); } catch (Exception e) { updated("error"); call.reject(String.valueOf(e.getMessage())); } }).start();
+    }
+
     /* ---------- Permisos ---------- */
     private boolean xiaomi() { return "xiaomi".equalsIgnoreCase(Build.MANUFACTURER); } // también Redmi y POCO
     private boolean exact() { return Build.VERSION.SDK_INT < 31 || getContext().getSystemService(AlarmManager.class).canScheduleExactAlarms(); }
     @PluginMethod
     public void status(PluginCall call) {
         call.resolve(new JSObject().put("notifications", NotificationManagerCompat.from(getContext()).areNotificationsEnabled()).put("exact", exact())
-            .put("battery", getContext().getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getContext().getPackageName())).put("xiaomi", xiaomi()));
+            .put("battery", getContext().getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getContext().getPackageName())).put("xiaomi", xiaomi())
+            .put("install", Actualizar.allowed(getContext())).put("debug", Actualizar.debug(getContext())));
     }
     @PluginMethod
     public void askNotifications(PluginCall call) {
@@ -136,6 +152,7 @@ public class FlufliPlugin extends Plugin {
         boolean ok = false;
         if (what.equals("exact") && Build.VERSION.SDK_INT >= 31) ok = go(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, uri));
         if (what.equals("battery")) ok = go(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, uri));
+        if (what.equals("install") && Build.VERSION.SDK_INT >= 26) ok = go(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, uri));
         if (what.equals("autostart")) ok = go(new Intent().setComponent(new ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")));
         if (what.equals("saver")) ok = go(new Intent().setComponent(new ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"))
             .putExtra("package_name", pkg).putExtra("package_label", getContext().getApplicationInfo().loadLabel(getContext().getPackageManager()).toString()));

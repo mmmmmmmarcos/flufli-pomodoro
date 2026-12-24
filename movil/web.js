@@ -25,6 +25,8 @@ index = put(index, '<div id="toast"', `<div id="estudio"><div id="mandos"></div>
 <div id="toast"`).replace(' onclick0', '');
 index = put(index, '<script src="mascot.js">', '<script src="movil.js"></script><script src="mascot.js">');
 fs.writeFileSync(at('www/index.html'), index);
+index = put(index, 'Reiniciar y actualizar', 'Actualizar');
+fs.writeFileSync(at('www/index.html'), index);
 let pet = fs.readFileSync(at('www/pet.html'), 'utf8');
 pet = put(pet, '<title>', VIEW + '<title>');
 pet = put(pet, '</head>', '<link rel="stylesheet" href="mascota.css"></head>');

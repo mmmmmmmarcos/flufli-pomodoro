@@ -26,6 +26,7 @@ jobs:
           npm run web
           npm run test:pantallas
           node test/juntos.js
+          node test/actualizar.js
       - name: Juntos entre ordenador y móvil, por internet
         run: node movil/test/red.js
       - name: Compilar
@@ -34,8 +35,13 @@ jobs:
           npx cap sync android
           cd android && ./gradlew assembleDebug --no-daemon --console=plain
           cp app/build/outputs/apk/debug/app-debug.apk ../../Flufli-prueba.apk
+          ./gradlew assembleDebug -Psiguiente --no-daemon --console=plain
+          cp app/build/outputs/apk/debug/app-debug.apk ../../siguiente.apk
+      - name: Comprobar la firma definitiva
+        env: { ANDROID_FIRMA: '${{ secrets.ANDROID_FIRMA }}' }
+        run: if [ -n "$ANDROID_FIRMA" ]; then bash movil/herramientas/firmar.sh; else echo 'FIRMA todavía no está guardada en GitHub'; fi
       - uses: actions/upload-artifact@v4
-        with: { name: Flufli-prueba, path: Flufli-prueba.apk }
+        with: { name: Flufli-prueba, path: '*.apk' }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas, path: movil/resultados }
@@ -67,7 +73,7 @@ jobs:
           arch: x86_64
           profile: ${{ matrix.perfil }}
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: node movil/test/emulador.js Flufli-prueba.apk
+          script: node movil/test/emulador.js Flufli-prueba.apk siguiente.apk
       - name: Resumen de capturas en el registro
         if: always()
         run: |

@@ -66,5 +66,19 @@ const open = () => sh(`am start -W -n ${PKG}/app.flufli.pomodoro.MainActivity`);
   for (const t of ['tienda', 'ajustes']) { await w.evaluate((x) => document.querySelector(`[data-tab=${x}]`).click(), t); await wait(1); shot('7-' + t); }
   await w.evaluate(() => flufli.stop()); await wait(2);
   assert.equal(notes().length, 0); assert.doesNotMatch(sh(`dumpsys activity services ${PKG}`), /isForeground=true/);
+
+  console.log('Se actualiza sola, sin tocar nada, y conserva los datos');
+  const next = fs.readFileSync(process.argv[3]), srv = require('http').createServer((q, r) => { r.writeHead(200, { 'content-length': next.length }); r.end(next); });
+  await new Promise((r) => srv.listen(8099, r));
+  const code = () => +/versionCode=(\d+)/.exec(sh(`dumpsys package ${PKG}`))[1], before = code(), coins = await w.evaluate(async () => (await flufli.init()).state.coins);
+  sh(`appops set ${PKG} REQUEST_INSTALL_PACKAGES allow`);
+  const sha256 = require('crypto').createHash('sha256').update(next).digest('hex');
+  assert.match(await w.evaluate(() => Capacitor.Plugins.Flufli.update({ url: 'http://10.0.2.2:8099/x.apk', sha256: 'mala' }).then(() => 'bien', (e) => e.message)), /no ha llegado bien/);
+  await w.evaluate((s) => Capacitor.Plugins.Flufli.update({ url: 'http://10.0.2.2:8099/x.apk', sha256: s }), sha256);
+  sh('input keyevent KEYCODE_HOME'); await wait(2);
+  w.evaluate(() => Capacitor.Plugins.Flufli.install({ ask: false })).catch(() => {});
+  await until('la versión nueva', () => code() > before, 90); console.log('Versión', before, '->', code(), (log().match(/Actualizar: .*/g) || []).join(' | '));
+  await wait(3); await b.close(); open(); [w, b] = await page(); await wait(2); shot('8-actualizada');
+  assert.equal(await w.evaluate(async () => (await flufli.init()).state.coins), coins); srv.close();
   await b.close(); assert.deepEqual(errs, []); console.log('TODO OK');
 })().catch((e) => { try { shot('fallo'); } catch {} console.error(e, errs, '\n', log().split('\n').slice(-40).join('\n')); process.exit(1); });

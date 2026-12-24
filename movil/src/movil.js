@@ -7,6 +7,7 @@ const createEngine = require('../../src/engine');
 const { defaults, migrate, dayKey } = require('../../src/core');
 const backup = require('../../src/backup');
 const { version } = require('../package.json');
+const actualizar = require('./actualizar');
 const Nativo = window.FlufliNativo || registerPlugin('Flufli');
 const BROKERS = window.FLUFLI_BROKERS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081'];
 const $ = (id) => document.getElementById(id);
@@ -43,6 +44,7 @@ function write(name, text) {
     w.busy = false;
   })();
 }
+const flush = async () => { store.save(); while (Object.values(writing).some((w) => w.busy)) await new Promise((r) => setTimeout(r, 50)); };
 const read = async (name) => (await Nativo.readFile({ name })).text ?? null;
 const parse = (t) => { try { const v = JSON.parse(t); return v && typeof v === 'object' ? v : null; } catch { return null; } };
 async function openStore() {
@@ -172,17 +174,19 @@ async function refreshPerms() { perms = await Nativo.status(); $('guiaList').inn
 const permRow = (ok, title, why, act, label) => `<div class="permiso${ok === true ? ' ok' : ''}"><div><strong>${title}</strong><small>${why}</small></div>${ok === true ? '<b>Listo</b>' : `<button class="plain" data-movil="${act}">${label}</button>`}</div>`;
 const permRows = () => permRow(perms.notifications, 'Notificaciones', 'Para ver la cuenta atrás y el aviso al acabar.', 'p-notif', 'Permitir')
   + (perms.exact ? '' : permRow(false, 'Alarmas exactas', 'Para que el timbre suene a su hora.', 'p-exacta', 'Permitir'))
+  + (perms.debug ? '' : permRow(!!perms.install, 'Actualizarse sola', 'Para que Flufli instale sus versiones nuevas, siempre fuera del estudio.', 'p-instalar', 'Permitir'))
   + permRow(perms.battery, 'Batería sin restricciones', 'Para que el sistema no cierre Flufli a mitad de un bloque.', 'p-bateria', 'Permitir')
   + (perms.xiaomi ? permRow(null, 'Inicio automático', 'En Xiaomi, Redmi y POCO: busca Flufli en la lista y actívalo.', 'p-auto', 'Abrir') + permRow(null, 'Ahorro de batería', 'En Xiaomi, Redmi y POCO: elige «Sin restricciones».', 'p-ahorro', 'Abrir') : '');
 window.mobileSettings = () => {
   const s = store.state, check = (k, t) => `<label class="check"><input type="checkbox" data-check-set="${k}"${s[k] ? ' checked' : ''}> ${t}</label>`;
   return `<div class="set"><span>En silencio</span><div class="row">${check('loudBell', 'Que suene aunque el móvil esté en silencio')}</div><p class="hint">Si no, en silencio solo vibra. Con auriculares, el timbre suena solo por ellos.</p></div>
     <div class="set"><span>Pantalla</span><div class="row">${check('keepOn', 'No apagarla mientras se ve la mascota de estudio')}</div></div>
-    <h2>Para que el timbre no falle</h2><div class="permisos">${permRows()}</div>`;
+    <h2>Permisos</h2><div class="permisos">${permRows()}</div>`;
 };
 const actions = {
   pausa: () => engine.calls.pause(), menu: () => openMenu(false), app: () => studying(false),
   'p-notif': () => Nativo.askNotifications(), 'p-exacta': () => Nativo.open({ what: 'exact' }), 'p-bateria': () => Nativo.open({ what: 'battery' }),
+  'p-instalar': () => Nativo.open({ what: 'install' }),
   'p-auto': () => Nativo.open({ what: 'autostart' }), 'p-ahorro': () => Nativo.open({ what: 'saver' }),
 };
 document.addEventListener('click', async (e) => {
@@ -203,6 +207,7 @@ async function firstTime() {
 }
 
 /* ---------- Plataforma ---------- */
+let updates = null;
 const host = {
   version, mobile: true, openLabel: 'Ver la app', scale: () => zoomK, sync, catchUp,
   theme(dark) { document.documentElement.classList.toggle('dark', dark); Nativo.theme({ dark }); },
@@ -217,19 +222,19 @@ const host = {
   placePet: layout, raisePet: nothing,
   showWindow: () => studying(false), hideWindow: () => studying(!!engine.session),
   async fetchText(url) {
-    const r = await CapacitorHttp.get({ url, responseType: 'text', connectTimeout: 20000, readTimeout: 20000 });
+    const r = await (Nativo === window.FlufliNativo ? Nativo : CapacitorHttp).get({ url, responseType: 'text', connectTimeout: 20000, readTimeout: 20000 });
     if (r.status !== 200 || String(r.data).length > 8e6) throw new Error('respuesta ' + r.status);
     return String(r.data);
   },
   copy: (t) => navigator.clipboard.writeText(t),
   async saveSound(text) { try { await Nativo.writeFile({ name: 'timbre-propio.txt', text }); return true; } catch { return false; } },
   readSound: () => read('timbre-propio.txt'),
-  updates: { get: () => null, check: nothing },
+  updates: { get: () => (updates ? updates.get() : null), check: () => updates && updates.check() },
 };
 const starting = (name) => async () => { await firstTime(); await faces(); await engine.calls[name](); };
 window.flufli = bridge('win', {
   init: () => engine.calls.init('win'), backup: backupAction, start: starting('start'), startWith: starting('startWith'),
-  hide: () => studying(true), set(p) { engine.calls.set(p); keepOn(); },
+  installUpdate: () => updates && updates.install(), hide: () => studying(true), set(p) { engine.calls.set(p); keepOn(); },
 });
 /* En la mascota, un toque es un clic y pasar el dedo es una caricia. */
 let from = null, stroke = false;
@@ -257,7 +262,8 @@ ready = (async () => {
   engine.start();
   await catchUp();
   if (!engine.session) sync(null);
-  refreshPerms();
+  await refreshPerms();
+  updates = actualizar.start({ Nativo, version, fetchText: host.fetchText, onChange: (s) => send('win', 'update', s), busy: () => !!engine.session, flush, perms: () => perms, refresh: refreshPerms });
 })();
 $('menu').querySelector('.row button').onclick = () => $('menu').close();
 $('guia').querySelector('.go').onclick = () => $('guia').close();

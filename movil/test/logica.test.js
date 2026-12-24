@@ -89,3 +89,12 @@ test('una sesión guardada sigue donde estaba al volver a abrir', (t) => {
   assert.equal(b.e.session.earned, 9);
   assert(b.e.session instanceof Session);
 });
+
+test('elige la versión de Android más nueva, y solo si ya tiene su APK', () => {
+  const { pick } = require('../src/actualizar'), h = 'sha256:' + 'a'.repeat(64);
+  const r = (tag_name, extra = {}, name = 'Flufli.apk') => ({ tag_name, draft: false, assets: [{ name, digest: h, browser_download_url: 'https://x/' + tag_name }], ...extra });
+  const list = [r('v9.0.0', {}, 'Instalador.exe'), r('android-v0.10.0'), r('android-v0.9.0'), r('android-v0.11.0', { assets: [] }), r('android-v0.12.0', { draft: true }), r('v9.9.9')];
+  assert.deepEqual(pick(list, '0.2.0'), { version: '0.10.0', url: 'https://x/android-v0.10.0', sha256: 'a'.repeat(64) });
+  assert.equal(pick(list, '0.10.0'), null);
+  assert.equal(pick({ message: 'límite' }, '0.1.0'), null);
+});

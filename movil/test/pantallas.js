@@ -16,7 +16,7 @@ function fake(seed) { // la parte nativa, en memoria del navegador
     async writeFile({ name, text }) { localStorage.setItem(K + name, text); },
     async sync(s) { window.llamadas.push(s); return { stale: diary.some((e) => e.id > s.ack) }; },
     async drain({ ack }) { return { events: diary.filter((e) => e.id > ack) }; },
-    async status() { return { notifications: false, exact: true, battery: false, xiaomi: true }; },
+    async status() { return { notifications: false, exact: true, battery: false, xiaomi: true, debug: true }; },
     async keepOn() {}, async theme() {}, async askNotifications() {}, async open() {}, addListener() {},
   };
 }

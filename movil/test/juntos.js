@@ -17,7 +17,7 @@ async function until(what, fn) { for (let i = 0; i < 100; i++) { if (await fn())
     if (window !== top) return;
     window.FLUFLI_BROKERS = [url];
     const K = 'archivo:', nada = async () => ({});
-    window.FlufliNativo = { readFile: async ({ name }) => ({ text: localStorage.getItem(K + name) }), writeFile: async ({ name, text }) => localStorage.setItem(K + name, text), sync: nada, drain: async () => ({ events: [] }), status: async () => ({ notifications: true, exact: true, battery: true }), keepOn: nada, theme: nada, addListener() {} };
+    window.FlufliNativo = { readFile: async ({ name }) => ({ text: localStorage.getItem(K + name) }), writeFile: async ({ name, text }) => localStorage.setItem(K + name, text), sync: nada, drain: async () => ({ events: [] }), status: async () => ({ notifications: true, exact: true, battery: true, debug: true }), keepOn: nada, theme: nada, addListener() {} };
   }, `ws://127.0.0.1:${wsp}`);
   const code = t.newCode(), seen = {}, notes = [];
   const pc = t.connect({ code, id: 'pc', brokers: [`mqtt://127.0.0.1:${tcp}`], me: () => ({ name: 'Ordenador', worn: defaults().worn, decor: [], phase: 'idle', joint: { min: 600, at: 0 }, notes: true, level: 999, owned: [], got: [], read: [] }), onStatus() {}, onCheer() { seen.cheer = true; }, onFriend(f) { seen.friend = f; }, onNote(n) { notes.push(n); } });
