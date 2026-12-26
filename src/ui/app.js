@@ -707,4 +707,10 @@ $('update').lastElementChild.onclick = () => flufli.installUpdate();
 flufli.onSummary((s) => {
   if (s.minutes) toast(`${s.bonus ? '¡Programa completo! ' : ''}Has estudiado ${plural(s.minutes, 'minuto', 'minutos')} y ganado ${plural(s.earned, 'moneda', 'monedas')}`);
 });
-flufli.init().then((d) => { data = d; update = d.update; state = d.state; session = d.session; link = d.friend; mail = d.notes; render(true); notice(d.notices); invited(); });
+{ const t = location.hash.slice(1); if (Object.hasOwn(TABS, t)) tab = t; }
+flufli.init().then((d) => { data = d; update = d.update; state = d.state; session = d.session; link = d.friend; mail = d.notes; render(true); notice(d.notices); invited(); flufli.ready(); });
+/** ¿Se puede descargar la ventana sin perder nada? Devuelve la pestaña para volver a ella, o null. */
+function resting() {
+  const half = document.querySelector('dialog[open]') || Editor.draft() || [...$('panel').querySelectorAll('form input, form textarea')].some((x) => x.value !== x.defaultValue);
+  return half ? null : tab;
+}

@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const on = (ch) => (fn) => ipcRenderer.on(ch, (_e, v) => fn(v));
 contextBridge.exposeInMainWorld('flufli', {
   init: () => ipcRenderer.invoke('init'),
+  ready: () => ipcRenderer.send('ready'),
   set: (patch) => ipcRenderer.send('set', patch),
   buy: (id) => ipcRenderer.invoke('buy', id),
   useSet: (id) => ipcRenderer.invoke('useSet', id),

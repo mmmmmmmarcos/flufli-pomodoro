@@ -1,7 +1,7 @@
 {
   "name": "flufli-pomodoro",
   "productName": "Flufli Pomodoro",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Temporizador pomodoro con una mascota que estudia contigo",
   "author": "Marcos",
   "private": true,
@@ -17,6 +17,7 @@
     "test:extras": "node test/extras.js",
     "test:estudio": "node test/estudio.js",
     "test:descanso": "node test/descanso.js",
+    "test:memoria": "node test/memoria.js",
     "test:red": "node test/red.js"
   },
   "build": {
