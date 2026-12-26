@@ -12,6 +12,7 @@ const ITEMS = [
     ['taller', 'Taller de Papá Noel', 350], ['biblioteca', 'Biblioteca antigua', 350], ['bosque', 'Bosque de hadas', 350],
     ['espacio', 'Paseo lunar', 350], ['oceano', 'Fondo del mar', 350], ['pasteleria', 'Pastelería', 350],
     ['mansion', 'Mansión encantada', 350], ['feria', 'Feria de noche', 350], ['piscina', 'Día de piscina', 350], ['cuarto', 'La cama de Bárbara', 350],
+    ['cafeteria', 'Cafetería con lluvia', 350], ['escenario', 'Noche de concierto', 350], ['parque-otono', 'Parque en otoño', 350],
     ['picnic', 'Picnic para dos', null, 'juntos10'],
   ]),
   ...group('look', [
@@ -20,6 +21,7 @@ const ITEMS = [
     ['cara-elfo', 'Cara de elfo', 120], ['cara-lectora', 'Concentrada', 120], ['cara-hada', 'Cara de hada', 120],
     ['cara-alien', 'Cara de alien', 120], ['cara-pez', 'Glu glu', 120], ['cara-golosa', 'Golosa', 120],
     ['cara-monstruo', 'Monstruito', 120], ['cara-beso', 'Besucona', 120], ['cara-fresca', 'Veraniega', 120], ['cara-barbara', 'Cara de Bárbara', 120],
+    ['cara-cafe', 'Bigote de espuma', 120], ['cara-cantarina', 'Cantarina', 120], ['cara-otono', 'Nariz fría', 120],
   ]),
   ...group('fur', [
     ['lila', 'Lila', 0], ['rosa', 'Rosa', 0], ['cielo', 'Cielo', 0], ['menta', 'Menta', 0], ['melocoton', 'Melocotón', 0],
@@ -27,6 +29,7 @@ const ITEMS = [
     ['pelo-elfo', 'Pelo de elfo', 220], ['pelo-buho', 'Plumón de búho', 220], ['pelo-musgo', 'Musgo con setas', 220],
     ['pelo-galaxia', 'Galaxia', 220], ['pelo-marea', 'Marea', 220], ['pelo-algodon', 'Algodón de azúcar', 220],
     ['pelo-calabaza', 'Calabaza', 220], ['pelo-fresa', 'Fresa', 220], ['pelo-sandia', 'Sandía', 220], ['pelo-barbara', 'Peluche de Bárbara', 220],
+    ['pelo-capuchino', 'Capuchino', 220], ['pelo-neon', 'Luces de neón', 220], ['pelo-castana', 'Castaña', 220],
     ['pelo-dorado', 'Pelo dorado', null, 'racha30'],
   ]),
   ...group('head', [
@@ -34,16 +37,17 @@ const ITEMS = [
     ['gorro-elfo', 'Gorro de elfo', 160], ['boina', 'Boina', 160], ['corona-flores', 'Corona de flores', 160],
     ['antenas', 'Antenas', 160], ['tiara-mar', 'Tiara de caracola', 160], ['cupcake', 'Gorro magdalena', 160],
     ['bruja', 'Sombrero de bruja', 160], ['diadema', 'Diadema de corazones', 160], ['paja', 'Sombrero de paja', 160], ['capucha', 'Capucha de panda', 160],
+    ['taza', 'Gorro taza', 160], ['auriculares', 'Auriculares', 160], ['bellota', 'Gorro de bellota', 160],
     ['birrete', 'Birrete', 300], ['chistera', 'Chistera', 450], ['corona', 'Corona', 1000],
     ['cinta', 'Cinta de campeón', null, 'racha7'], ['gorro-mago', 'Gorro de mago', null, 'cincuenta'], ['aureola', 'Aureola', null, 'cien'], ['mariposas', 'Mariposas', null, 'amistad10'],
   ]),
   ...group('eyes', [['redondas', 'Gafas redondas', 80], ['buceo', 'Gafas de buceo', 150], ['sol', 'Gafas de sol', 150], ['corazones', 'Gafas de corazones', 220]]),
   ...group('neck', [
     ['pajarita', 'Pajarita', 60], ['bufanda', 'Bufanda', 110], ['cuello-elfo', 'Cuello de elfo', 150], ['corbata', 'Corbata de cuadros', 150],
-    ['babero', 'Babero de galleta', 150], ['ramo', 'Ramo de rosas', 150], ['pescadito', 'Pescadito', 150], ['cascabel', 'Cascabel', 180],
+    ['babero', 'Babero de galleta', 150], ['ramo', 'Ramo de rosas', 150], ['pescadito', 'Pescadito', 150], ['delantal', 'Delantal de barista', 150], ['bufanda-otono', 'Bufanda de cuadros', 150], ['cascabel', 'Cascabel', 180],
     ['collar-corazon', 'Collar de corazón', null, 'juntos1'], ['medalla', 'Medalla de oro', null, 'programa25'],
   ]),
-  ...group('back', [['alas', 'Alas de hada', 150], ['cohete', 'Mochila cohete', 150], ['murcielago', 'Alas de murciélago', 150], ['capa', 'Capa', 200], ['globos', 'Globos de corazón', null, 'amistad5']]),
+  ...group('back', [['alas', 'Alas de hada', 150], ['cohete', 'Mochila cohete', 150], ['murcielago', 'Alas de murciélago', 150], ['guitarra', 'Guitarra', 150], ['capa', 'Capa', 200], ['globos', 'Globos de corazón', null, 'amistad5']]),
   // Muebles: se pueden colocar varios. at: dónde aparecen al ponerlos (% de la habitación).
   ...[
     ['planta', 'Planta', 60, 90, 66], ['cuadro', 'Cuadro', 70, 60, 24], ['reloj', 'Reloj de pared', 90, 30, 40], ['puf', 'Puf', 90, 16, 73], ['guirnalda', 'Guirnalda de luces', 100, 50, 10],
@@ -62,9 +66,13 @@ const SETS = [
   { id: 'set-amor', name: 'Cita en la feria', items: ['feria', 'pelo-fresa', 'cara-beso', 'diadema', 'ramo'] },
   { id: 'set-verano', name: 'Verano en la piscina', items: ['piscina', 'pelo-sandia', 'cara-fresca', 'paja', 'sol'] },
   { id: 'set-barbara', name: 'Bárbara', items: ['cuarto', 'pelo-barbara', 'cara-barbara', 'capucha', 'pescadito'] },
+  { id: 'set-cafe', name: 'Tarde de café', items: ['cafeteria', 'pelo-capuchino', 'cara-cafe', 'taza', 'delantal'] },
+  { id: 'set-musica', name: 'Estrella del concierto', items: ['escenario', 'pelo-neon', 'cara-cantarina', 'auriculares', 'guitarra'] },
+  { id: 'set-otono', name: 'Paseo de otoño', items: ['parque-otono', 'pelo-castana', 'cara-otono', 'bellota', 'bufanda-otono'] },
 ];
 // Artículos que las versiones anteriores no conocen: no se pueden regalar a quien no haya actualizado.
 for (const s of SETS.filter((x) => ['set-halloween', 'set-amor', 'set-verano', 'set-barbara'].includes(x.id))) for (const id of s.items) ITEMS.find((i) => i.id === id).since = 7;
-const LEVEL = 7;
+for (const s of SETS.filter((x) => ['set-cafe', 'set-musica', 'set-otono'].includes(x.id))) for (const id of s.items) ITEMS.find((i) => i.id === id).since = 8;
+const LEVEL = 8;
 const SET_DISCOUNT = 0.15;
 module.exports = { LEVEL, BASE, ITEMS, SETS, SET_DISCOUNT };

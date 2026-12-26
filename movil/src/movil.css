@@ -40,7 +40,7 @@ dialog { max-width: calc(100vw - 20px); max-height: calc(100dvh - 24px - var(--t
   .prog { padding: 12px 8px; }
   .progrow .x { right: 84px !important; top: 8px !important; padding: 8px; }
   #newProg { grid-template-columns: repeat(3, 1fr); } #newProg label:first-child { grid-column: 1 / -1; }
-  .set { grid-template-columns: 1fr; gap: 6px; } .set .hint { grid-column: 1; }
+  .set { grid-template-columns: 1fr; gap: 6px; } .set .hint, .set > #joinForm { grid-column: 1; }
   .goal { grid-template-columns: 1fr 1fr; padding: 12px 14px; } .goal > div:first-child { grid-column: 1 / -1; }
   .totals { gap: 12px; justify-content: space-between; } .totals b { font-size: 19px; }
   .day { height: 64px; } .day svg { width: 46px; height: 46px; } .day em { line-height: 46px; } .day small { font-size: 10.5px; }

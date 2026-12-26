@@ -42,6 +42,9 @@ html, body { background: transparent; overflow: hidden; height: 100%; }
 
 /* Descanso */
 #play { display: flex; gap: 6px; margin-bottom: 7px; align-items: center; }
+/* Respuestas rápidas: encima de la carta, que arriba no caben. */
+#stage > #play.wrap { position: absolute; left: 31px; bottom: 47px; width: 188px; box-sizing: border-box; padding: 0 8px 9px; margin: 0; z-index: 5; flex-wrap: wrap; justify-content: center; gap: 5px; }
+#play.wrap button { height: 34px; } #play.wrap button.t { padding: 0 10px; flex: 1 0 auto; white-space: nowrap; }
 #play[hidden] { display: none; }
 #play button { position: relative; background: var(--paper); border: 2px solid var(--line); border-radius: 15px; height: 42px; min-width: 42px; padding: 3px 5px; cursor: pointer; color: var(--ink); font: 700 13px/1 'Nunito Sans'; }
 #play button.t { padding: 0 13px; }

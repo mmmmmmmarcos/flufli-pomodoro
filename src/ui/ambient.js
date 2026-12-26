@@ -3,6 +3,7 @@ const AMBIENTS = { no: 'Ninguno', auto: 'A juego con el fondo', lluvia: 'Lluvia'
 const BY_SCENE = {
   taller: 'chimenea', biblioteca: 'chimenea', mansion: 'noche', bosque: 'bosque', cerezos: 'bosque', picnic: 'bosque', arcoiris: 'bosque',
   oceano: 'olas', atardecer: 'olas', piscina: 'olas', espacio: 'marron', cuarto: 'lluvia', feria: 'noche',
+  cafeteria: 'lluvia', escenario: 'marron', 'parque-otono': 'bosque',
 };
 const Ambient = (() => {
   let ctx, master, current = null, timers = [], noise = {};

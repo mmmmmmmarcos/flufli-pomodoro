@@ -3,6 +3,7 @@
    de la pareja: los servidores solo ven datos ilegibles en un canal de nombre aleatorio. */
 const crypto = require('crypto');
 const { ITEMS } = require('./catalog');
+const { joinWeeks } = require('./progress');
 const BROKERS = ['mqtts://broker.hivemq.com:8883', 'mqtts://broker.emqx.io:8883', 'mqtts://test.mosquitto.org:8886'];
 const ABC = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // sin letras que se confundan
 const ALIVE = 150000, BEAT = 60000, MIN = 60000, INVITE = 10 * MIN; // una invitación vale 10 minutos
@@ -12,6 +13,15 @@ function parseCode(text) {
   const c = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^FLUFLI/, '');
   return c.length === 20 && [...c].every((x) => ABC.includes(x)) ? c : null;
 }
+/* Una persona puede usar varios aparatos: todos llevan su misma marca de 4 letras.
+   Su código personal es el de la pareja con esa marca detrás. */
+const newPerson = () => newCode().slice(0, 4);
+const isPerson = (p) => typeof p === 'string' && p.length === 4 && [...p].every((x) => ABC.includes(x));
+function parsePersonal(text) {
+  const c = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^FLUFLI/, ''), room = parseCode(c.slice(0, 20)), person = c.slice(20);
+  return room && isPerson(person) ? { room, person } : null;
+}
+const showPersonal = (room, person) => `${showCode(room)}-${person}`;
 const showCode = (c) => 'FLUFLI-' + c.match(/.{5}/g).join('-');
 
 function keys(code) {
@@ -49,9 +59,10 @@ function clean(p) {
     phase: ['study', 'studyDone', 'rest', 'restDone', 'finished', 'idle', 'off'].includes(p.phase) ? p.phase : 'off',
     paused: !!p.paused, endsAt: num(p.endsAt, 0, 9e15), done: Math.floor(num(p.done, 0, 12)),
     program: program(g),
-    week: { key: String(k.key || '').slice(0, 10), min: Math.floor(num(k.min, 0, 10080)) },
+    person: isPerson(p.person) ? p.person : null,
+    week: { key: String(k.key || '').slice(0, 10), min: Math.floor(num(k.min, 0, 10080)), daily: Array.isArray(k.daily) && k.daily.length === 7 ? k.daily.map((x) => Math.floor(num(x, 0, 1440))) : null, together: Math.floor(num(k.together, 0, 10080)), programs: Math.floor(num(k.programs, 0, 500)) },
     joint: { min: Math.round(num(j.min, 60, 6000)), at: num(j.at, 0, 9e15) },
-    notes: p.notes === true, invites: p.invites === true, level: num(p.level, 6, 999), owned: Array.isArray(p.owned) ? p.owned.filter((x) => ITEMS.some((i) => i.id === x)).slice(0, 150) : [], got: stamps(p.got), read: stamps(p.read),
+    notes: p.notes === true, invites: p.invites === true, level: num(p.level, 6, 999), owned: Array.isArray(p.owned) ? p.owned.filter((x) => ITEMS.some((i) => i.id === x)).slice(0, 150) : [], got: stamps(p.got), read: stamps(p.read), hearts: stamps(p.hearts),
   };
 }
 const isOnline = (f, now = Date.now()) => !!f && f.phase !== 'off' && now - f.ts < ALIVE;
@@ -75,6 +86,20 @@ function presume(f, now = Date.now()) {
   }
   return { ...out, phase, done, endsAt: end, online: true, guess: phase !== f.phase || done !== f.done };
 }
+/** Junta los aparatos de la otra persona en una sola. Se ve el que está estudiando; si no, el último que ha dicho algo. */
+function merge(others, person, now = Date.now()) {
+  const list = Object.entries(others).map(([id, f]) => ({ f, who: f.person || 'id:' + id })).filter((x) => x.who !== person);
+  if (!list.length) return null;
+  const who = list.reduce((a, b) => (b.f.ts > a.f.ts ? b : a)).who, mine = list.filter((x) => x.who === who).map((x) => x.f);
+  const rank = (f) => { const p = presume(f, now); return !p.online ? 0 : ['study', 'studyDone', 'rest', 'restDone'].includes(p.phase) ? 2 : 1; };
+  const top = mine.map((f) => [rank(f), f]).sort((a, b) => b[0] - a[0] || b[1].ts - a[1].ts)[0][1], all = (k) => [...new Set(mine.flatMap((f) => f[k] || []))];
+  const key = mine.reduce((k, f) => (f.week.key > k ? f.week.key : k), '');
+  return {
+    ...top, week: mine.filter((f) => f.week.key === key).map((f) => f.week).reduce((a, b) => ({ ...joinWeeks({ ...a, daily: a.daily || Array(7).fill(0) }, b), daily: a.daily || b.daily ? joinWeeks({ ...a, daily: a.daily || Array(7).fill(0) }, b).daily : null })),
+    owned: all('owned'), got: all('got'), read: all('read'), hearts: all('hearts'), level: Math.min(...mine.map((f) => f.level)),
+    notes: mine.some((f) => f.notes), invites: mine.some((f) => f.invites),
+  };
+}
 /** Invitación a empezar a la vez. null si no vale o ha caducado. */
 function cleanInvite(p, now = Date.now()) {
   if (!p || !Number.isFinite(p.ts) || p.ts > now + MIN || now - p.ts > INVITE) return null;
@@ -82,10 +107,11 @@ function cleanInvite(p, now = Date.now()) {
 }
 
 /** me(): lo que se comparte. Devuelve cómo publicar, animar y desconectarse. */
-function connect({ code, id, me, onFriend, onCheer, onNote = () => {}, onInvite = () => {}, onAnswer = () => {}, pendingNotes = () => [], onStatus, onError = () => {}, brokers = BROKERS }) {
+function connect({ code, id, me, person = () => null, onFriend, onGone = () => {}, onCheer, onNote = () => {}, onInvite = () => {}, onAnswer = () => {}, pendingNotes = () => [], onStatus, onError = () => {}, brokers = BROKERS }) {
   const { key, room } = keys(code), base = `flufli/v1/${room}`, mine = `${base}/${id}/state`, cheerTo = `${base}/${id}/cheer`;
   const mqtt = require('mqtt');
-  let lastFriend = 0, lastCheer = Date.now() - 5000, lastInvite = 0, lastAnswer = 0, timer = null, closed = false, asleep = false, nap = null;
+  const heard = {};
+  let lastCheer = Date.now() - 5000, lastInvite = 0, lastAnswer = 0, timer = null, closed = false, asleep = false, nap = null;
   const clients = brokers.map((url) => {
     const c = mqtt.connect(url, { reconnectPeriod: 8000, connectTimeout: 15000, queueQoSZero: false, clientId: 'flufli_' + crypto.randomBytes(8).toString('hex') });
     c.on('connect', () => { c.subscribe([`${base}/+/state`, `${base}/+/cheer`, `${base}/+/note/+`, `${base}/+/invite`, `${base}/+/answer`], { qos: 1 }); status(); publish(); for (const n of pendingNotes()) sendNote(n, [c]); });
@@ -93,8 +119,18 @@ function connect({ code, id, me, onFriend, onCheer, onNote = () => {}, onInvite 
     c.on('error', onError); // reintenta solo
     c.on('message', (topic, buf) => {
       if (closed || topic.startsWith(`${base}/${id}/`) || !topic.startsWith(base + '/')) return;
+      const from = topic.split('/')[3];
+      if (!buf.length) { if (topic.endsWith('/state')) onGone(from); return; }
       const raw = open(key, topic, buf), now = Date.now();
       if (!raw || !Number.isFinite(raw.ts) || raw.ts > now + 600000) return;
+      const f = topic.endsWith('/state') ? clean(raw) : null;
+      if (f) {
+        if (f.ts <= (heard[from] || 0) || !/^[\w-]{1,40}$/.test(from)) return;
+        heard[from] = f.ts;
+        return onFriend(f, from);
+      }
+      const own = !!raw.person && raw.person === person(); // de mi otro aparato: solo interesa si ya he contestado allí
+      if (own && !topic.endsWith('/answer')) return;
       if (/\/note\/\d$/.test(topic)) return onNote(raw);
       if (topic.endsWith('/cheer')) {
         if (raw.ts <= lastCheer || now - raw.ts > 120000) return; // repetido por el otro servidor, o viejo
@@ -102,11 +138,7 @@ function connect({ code, id, me, onFriend, onCheer, onNote = () => {}, onInvite 
         return onCheer();
       }
       if (topic.endsWith('/invite')) { if (raw.ts > lastInvite) { lastInvite = raw.ts; onInvite(cleanInvite(raw, now)); } return; }
-      if (topic.endsWith('/answer')) { if (raw.ts > lastAnswer && Number.isFinite(raw.to) && now - raw.ts < INVITE) { lastAnswer = raw.ts; onAnswer({ to: raw.to, yes: raw.yes === true, at: Math.min(raw.ts, now) }); } return; }
-      const f = clean(raw);
-      if (f.ts <= lastFriend) return;
-      lastFriend = f.ts;
-      onFriend(f);
+      if (topic.endsWith('/answer')) { if (raw.ts > lastAnswer && Number.isFinite(raw.to) && now - raw.ts < INVITE) { lastAnswer = raw.ts; onAnswer({ to: raw.to, own, yes: raw.yes === true, at: Math.min(raw.ts, now) }); } return; }
     });
     return c;
   });
@@ -114,10 +146,10 @@ function connect({ code, id, me, onFriend, onCheer, onNote = () => {}, onInvite 
   const noteTopic = (slot) => `${base}/${id}/note/${slot}`;
   // Se queda guardada (cifrada) en el servidor hasta que la otra app confirma que la tiene.
   function sendNote(n, to = clients) {
-    const t = noteTopic(n.slot), b = seal(key, t, { ts: n.ts, text: n.text, img: n.img, paper: n.paper, gift: n.gift });
+    const t = noteTopic(n.slot), b = seal(key, t, { ts: n.ts, text: n.text, img: n.img, paper: n.paper, gift: n.gift, person: person() });
     for (const c of to) if (c.connected) c.publish(t, b, { qos: 1, retain: true });
   }
-  const sendAll = (topic, data, opts) => { const b = data ? seal(key, topic, { ts: Date.now(), ...data }) : ''; for (const c of clients) if (c.connected) c.publish(topic, b, opts); };
+  const sendAll = (topic, data, opts) => { const b = data ? seal(key, topic, { ts: Date.now(), person: person(), ...data }) : ''; for (const c of clients) if (c.connected) c.publish(topic, b, opts); };
   function now() { clearTimeout(timer); timer = null; if (!closed) sendAll(mine, me(), { qos: 1, retain: true }); }
   function publish() { if (!timer && !closed) timer = setTimeout(now, 700); } // agrupa cambios seguidos
   let beat = setInterval(now, BEAT);
@@ -152,4 +184,4 @@ function connect({ code, id, me, onFriend, onCheer, onNote = () => {}, onInvite 
     },
   };
 }
-module.exports = { BROKERS, newCode, parseCode, showCode, keys, seal, open, clean, cleanInvite, isOnline, presume, connect };
+module.exports = { BROKERS, newCode, parseCode, showCode, newPerson, isPerson, parsePersonal, showPersonal, merge, keys, seal, open, clean, cleanInvite, isOnline, presume, connect };

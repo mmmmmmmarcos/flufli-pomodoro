@@ -43,6 +43,12 @@ async function until(what, fn) { for (let i = 0; i < 100; i++) { if (await fn())
   const pet = p.frameLocator('#mascota'); await pet.locator('#sync:not([hidden])').waitFor(); await p.screenshot({ path: path.join(__dirname, '../resultados/sincronizar.png') });
   await pet.locator('#sync').click(); await until('ponerse a la par', async () => (await phase()) === 'rest'); await until('que se sepa', () => seen.friend.phase === 'rest' && Math.abs(seen.friend.endsAt - mine.endsAt) < 1500);
   await until('esconder el botón', async () => !(await pet.locator('#sync').isVisible())); assert.equal(await p.evaluate(async () => (await flufli.init()).session.done), 1);
+  // En el descanso: abrir una nota desde la mascota, mandar un corazón y contestar sin salir.
+  const foto = (n) => p.screenshot({ path: path.join(__dirname, `../resultados/${n}.png`) }), rest = Date.now(); notes.length = 0;
+  await p.evaluate(async () => { for (const n of (await flufli.init()).notes.in) await flufli.openNote(n.ts); }); // las de antes, leídas
+  pc.sendNote({ ts: rest, slot: 1, text: '¡Ya queda menos!', paper: 0 }); await pet.locator('#play .mail').waitFor(); await wait(4000); await pet.locator('#play .mail').click(); await pet.locator('#letter').waitFor(); await wait(500); await foto('nota-mascota');
+  await pet.locator('[data-act=heart]').click(); await until('el corazón', () => seen.friend.hearts.includes(rest)); await pet.locator('[data-act=reply]').click(); await wait(300); await foto('responder');
+  await pet.locator('[data-act="say:1"]').click(); await until('la respuesta rápida', () => notes.length); assert.equal(notes[0].text, 'Te quiero');
   Object.assign(mine, { phase: 'study', done: 0, endsAt: Date.now() + 1200000 }); pc.publish(); await pet.locator('#sync:not([hidden])').waitFor(); await pet.locator('#sync').click(); await until('volver a estudiar', () => seen.friend.phase === 'study');
   Object.assign(mine, { phase: 'idle', done: 0, endsAt: 0 }); pc.publish();
   // Pantalla apagada: el móvil se desconecta para no gastar, pero al otro lado sigue estudiando.

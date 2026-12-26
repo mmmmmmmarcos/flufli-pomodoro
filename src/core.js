@@ -7,6 +7,7 @@ const PROGRAMS = [
 ];
 
 const { BASE, ITEMS, SETS, SET_DISCOUNT } = require('./catalog');
+const { mark } = require('./progress');
 const BELLS = ['campanita', 'marimba', 'cuco', 'digital', 'cuenco'];
 const MIN = 60000;
 
@@ -26,7 +27,9 @@ function defaults() {
     subjects: [], subjectId: null, bySubject: {}, exams: [], examTold: null, icsUrl: null,
     room: null, deviceId: null, friend: null, showFriend: true, lively: true, sharePhoto: false, faceSmall: null,
     joint: { min: 600, at: 0 }, jointPaid: null, loudBell: false, keepOn: false,
-    weekSeen: null, invite: null, inviteSeen: 0,
+    weekSeen: null, invite: null, inviteSeen: 0, planTold: null,
+    // Juntos con varios aparatos por persona: others es lo último de cada uno; elsewhere, mi semana en los demás.
+    person: null, others: {}, elsewhere: null, brought: null, weekly: { key: null, togetherMs: 0, programs: 0 }, challengePaid: null,
   };
 }
 
@@ -195,7 +198,7 @@ class Session {
         this.phase = 'finished';
         // Si te uniste a mitad, el extra es sobre lo que has estudiado tú.
         this.bonus = this.joined ? Math.round((this.studiedMs / MIN) * 0.2) : bonusFor(this.program);
-        if (this.studiedMs >= 25 * MIN) this.state.completed++;
+        if (this.studiedMs >= 25 * MIN) { this.state.completed++; mark(this.state, now).programs++; }
         this.state.coins += this.bonus;
         this.earned += this.bonus;
       } else this.phase = 'studyDone';

@@ -27,10 +27,12 @@ const send = (to, ch, v) => emit(to, ch, v);
 const both = (ch, v) => { send(win, ch, v); send(pet, ch, v); };
 
 function publicState() {
-  const { petPos, carryMs, friend, deviceId, faceSmall, ...s } = state;
+  const { petPos, carryMs, friend, deviceId, faceSmall, others, person, elsewhere, brought, weekly, planTold, ...s } = state;
   s.roomCode = s.room && together.showCode(s.room);
+  s.myCode = s.room && person && together.showPersonal(s.room, person);
+  s.twin = twins().length > 0;
   s.prog = progress.summary(state);
-  s.upcoming = study.upcoming(state, new Date()).map((e) => ({ ...e, says: study.countdown(e) }));
+  s.upcoming = study.upcoming(state, new Date()).map((e) => ({ ...e, says: study.countdown(e), goal: study.planOf(state, e, new Date()) }));
   s.setPrices = Object.fromEntries(core.SETS.map((x) => [x.id, core.setPrice(state, x)]));
   const sun = core.sunTimes(new Date(), zone);
   return { ...s, dark, sunset: +sun.set, sunrise: +sun.rise };
@@ -40,7 +42,7 @@ function refreshTheme() {
   host.theme(dark);
 }
 function changed() {
-  const news = progress.check(state);
+  const news = [...progress.check(state), ...study.planNews(state, new Date())];
   refreshTheme();
   store.save();
   both('state', publicState());
@@ -69,6 +71,8 @@ async function studyAction(what, arg) {
   if (what === 'removeSubject') study.removeSubject(state, arg);
   if (what === 'addExam') out = study.addExam(state, arg);
   if (what === 'removeExam') study.removeExam(state, arg);
+  if (what === 'planExam') out = study.planExam(state, arg.id, arg.min);
+  if (what === 'examSubject') study.examSubject(state, arg.id, arg.subject);
   if (what === 'import') out = Array.isArray(arg) ? arg.slice(0, 200).filter((e) => study.addExam(state, e)).length : 0;
   if (what === 'addTask') out = tasks.add(state, arg);
   if (what === 'toggleTask') out = tasks.toggle(state, arg, study.dayKey(new Date()));
@@ -87,6 +91,7 @@ function restore(d) {
   for (const k of Object.keys(state)) delete state[k];
   Object.assign(state, d.state);
   box = d.notes;
+  if (state.room) state.brought = progress.rawWeek(state, new Date()); // eso ya lo cuenta el aparato de la copia
   store.saveNotes(box);
   lastCoins = state.coins;
   openRoom();
@@ -97,11 +102,13 @@ function restore(d) {
 }
 /** Una vez al día, al empezar, recuerda el examen más cercano si quedan dos semanas o menos. */
 function tellExam() {
-  const e = study.upcoming(state, new Date())[0], k = study.dayKey(new Date());
-  if (!e || e.days > 14 || state.examTold === k) return;
+  const list = study.upcoming(state, new Date()), k = study.dayKey(new Date());
+  const plans = list.map((x) => [x, study.planOf(state, x, new Date())]).filter(([, p]) => p && p.left), e = list[0];
+  if (!e || (e.days > 14 && !plans.length) || state.examTold === k) return;
   state.examTold = k;
   store.save();
-  setTimeout(() => notify([study.countdown(e)]), 1500);
+  const today = plans.length ? `Hoy tocan ${plans[0][1].left} min de ${study.subject(state, plans[0][0].subjectId).name}` : null;
+  setTimeout(() => notify([...(e.days <= 14 ? [study.countdown(e)] : []), ...(today ? [today] : [])]), 1500);
 }
 let lastPhase = '';
 function pushSession() {
@@ -125,9 +132,24 @@ function myStatus() {
     phase: session ? session.phase : 'idle', paused: !!session && session.paused,
     endsAt: session && !session.waiting ? Date.now() + session.left : 0, done: session ? session.done : 0,
     program: p && { name: p.name, study: p.study, rest: p.rest, blocks: p.blocks },
-    week: { key: progress.weekKey(now), min: progress.weekMinutes(state, now) }, joint: state.joint,
+    person: state.person, week: progress.deviceWeek(state, now), joint: state.joint,
     notes: true, invites: true, level: LEVEL, owned: state.owned, ...notes.acks(box),
   };
+}
+/* Aparatos: los míos (misma marca de persona) solo suman horas; los demás son la otra persona. */
+const twins = () => (state.person ? Object.values(state.others).filter((f) => f.person === state.person) : []);
+function gather() {
+  const key = progress.weekKey(new Date()), mine = twins();
+  state.elsewhere = mine.length ? mine.map((f) => f.week).filter((w) => w.key === key && w.daily).reduce((a, w) => progress.joinWeeks(a, w), { key, min: 0, daily: Array(7).fill(0), together: 0, programs: 0 }) : null;
+  const f = together.merge(state.others, state.person);
+  if (f) state.friend = f;
+}
+/** Lo último de un aparato. Se olvidan los que llevan dos semanas callados si esa persona tiene otro más nuevo. */
+function heard(id, f) {
+  state.others[id] = f;
+  const all = Object.entries(state.others).sort((a, b) => b[1].ts - a[1].ts);
+  state.others = Object.fromEntries(all.filter(([, x], i) => i < 8 && (Date.now() - x.ts < 14 * 864e5 || !all.slice(0, i).some(([, y]) => x.person && y.person === x.person))));
+  gather();
 }
 /** La otra persona ahora mismo; si su móvil está bloqueado, se supone que sigue. */
 const friendNow = () => (state.room ? together.presume(state.friend) : null);
@@ -151,14 +173,24 @@ const notesView = () => ({
 });
 let shownNotes = '';
 function pushNotes() {
-  const v = notesView(), k = JSON.stringify([v.canOpen, v.in.map((n) => [n.ts, n.read]), v.out.map((n) => [n.ts, n.status])]);
+  const v = notesView(), k = JSON.stringify([v.canOpen, v.in.map((n) => [n.ts, n.read, n.heart]), v.out.map((n) => [n.ts, n.status, n.heart])]);
   if (k !== shownNotes) { shownNotes = k; both('notes', v); }
+  tellHearts();
+}
+/** Le ha gustado una nota tuya: se dice cuando no estés estudiando. */
+function tellHearts() {
+  const n = box.out.filter((x) => x.heart && !x.heartTold);
+  if (!n.length || !canOpenNotes()) return;
+  for (const x of n) x.heartTold = true;
+  store.saveNotes(box);
+  notify([`A ${state.friend ? state.friend.name : 'tu compañía'} le ha encantado ${n.length === 1 ? 'tu nota' : 'lo que le has escrito'}`]);
 }
 const tellNote = () => { const n = box.in.filter((x) => !x.read); if (n.length && canOpenNotes()) notify([n.length === 1 ? `${n[0].from} te ha dejado ${n[0].gift ? 'un regalo' : 'una nota'}` : `Tienes ${n.length} notas sin abrir`]); };
 let shownFriend = '', beside = false, inviteIn = null;
 /** La invitación que hemos mandado y sigue en pie. */
 const inviteOut = () => (state.invite && state.invite.until > Date.now() ? state.invite : null);
 function pushFriend(force) {
+  if (state.room) gather(); // el aparato que se ve puede cambiar con el tiempo
   const v = state.room ? { linked: true, connected: !!link && link.connected(), friend: state.friend && { ...friendNow(), canJoin: canJoin(), canSync: canSync() }, invited: inviteIn && !session && inviteIn.until > Date.now() ? { ts: inviteIn.ts, program: inviteIn.program } : null, waiting: !!inviteOut() } : { linked: false };
   const k = JSON.stringify(v);
   if (!force && k === shownFriend) return;
@@ -173,15 +205,35 @@ function openRoom() {
   link = null;
   if (!state.room) return;
   state.deviceId ||= require('crypto').randomBytes(8).toString('hex');
+  state.person ||= together.newPerson();
   link = together.connect({
-    code: state.room, id: state.deviceId, me: myStatus, brokers, onStatus: () => pushFriend(),
-    onFriend(f) {
-      const first = !state.friend, newGoal = f.joint.at > state.joint.at;
-      state.friend = f;
+    code: state.room, id: state.deviceId, me: myStatus, person: () => state.person, brokers, onStatus: () => pushFriend(),
+    onGone(id) {
+      if (!state.others[id]) return;
+      delete state.others[id];
+      gather();
+      store.save();
+      both('state', publicState());
+      pushFriend();
+    },
+    onFriend(said, id) {
+      const own = said.person === state.person && !!said.person, first = !state.friend && !own, newGoal = said.joint.at > state.joint.at, twin = twins().length;
+      heard(id, said);
+      const f = own ? said : state.friend;
+      if (!f) return;
       if (newGoal) state.joint = f.joint; // manda la última persona que cambió la meta
       const news = progress.check(state);
       store.save();
-      const r = notes.settle(box, f.got, f.read);
+      if (own) { // mi otro aparato: lo que ya he abierto allí, aquí también cuenta como abierto
+        const old = box.in.filter((n) => !n.read && said.read.includes(n.ts));
+        for (const n of old) n.read = true;
+        if (old.length) { store.saveNotes(box); link.publish(); pushNotes(); }
+        both('state', publicState());
+        if (!twin) news.push('Conectado con tu otro aparato');
+        notify(news);
+        return pushFriend();
+      }
+      const r = notes.settle(box, f.got, f.read, f.hearts);
       for (const slot of r.free) link.clearNote(slot);
       if (r.changed) { store.saveNotes(box); pushNotes(); }
       if (first) news.push(`${f.name} ya está contigo`);
@@ -205,6 +257,7 @@ function openRoom() {
     },
     onAnswer(a) {
       const out = state.invite, name = state.friend ? state.friend.name : 'Tu compañía';
+      if (a.own) { if (inviteIn && a.to === inviteIn.ts) inviteIn = null; state.inviteSeen = Math.max(state.inviteSeen, a.to); return pushFriend(); } // contestada en mi otro aparato
       if (!out || a.to !== out.ts) return;
       state.invite = null;
       store.save();
@@ -217,15 +270,15 @@ function openRoom() {
     onCheer() { if (state.friend) { notify([`${state.friend.name} te manda ánimos`]); send(pet, 'react', 'hop'); } },
   });
 }
-function setRoom(code) {
-  if (link) link.stop(true);
+function setRoom(code, person = null) {
+  if (link) link.stop(code !== state.room);
   link = null;
   // Los regalos que no llegaron a entregarse se devuelven.
   for (const n of box.out) if (n.status === 'sent' && n.paid) state.coins += n.paid;
   box.out = [];
   box.seen = [];
   store.saveNotes(box);
-  Object.assign(state, { room: code, friend: null, deviceId: null, joint: { min: state.joint.min, at: 0 }, invite: null });
+  Object.assign(state, { room: code, friend: null, person, others: {}, elsewhere: null, joint: { min: state.joint.min, at: 0 }, invite: null });
   inviteIn = null;
   openRoom();
   changed();
@@ -375,7 +428,7 @@ let last = Date.now(), lastSecond = null, lastCoins = 0, lastSave = 0;
 function advance(now) {
   const from = last, dt = Math.max(0, now - last);
   last = now;
-  if (session.phase === 'study' && !session.paused && friendStudying()) state.togetherMs += Math.min(dt * SPEED, session.left);
+  if (session.phase === 'study' && !session.paused && friendStudying()) { const ms = Math.min(dt * SPEED, session.left); state.togetherMs += ms; progress.mark(state, new Date(now)).togetherMs += ms; }
   // Si por medio ha pasado la medianoche, cada día se lleva sus minutos.
   const d = new Date(now), midnight = +new Date(d.getFullYear(), d.getMonth(), d.getDate());
   let rang = false;
@@ -463,7 +516,7 @@ const calls = {
     if (who === win) { winReady = true; setTimeout(recap, 1200); }
     return {
       friend: JSON.parse(shownFriend || '{"linked":false}'), notices: who === win ? pending.splice(0) : [],
-      notes: notesView(), snacks: bond.SNACKS, ideas: bond.IDEAS,
+      notes: notesView(), replies: notes.REPLIES, snacks: bond.SNACKS, ideas: bond.IDEAS,
       colors: study.COLORS, maxDecor: core.MAX_DECOR, scale: host.scale(), mobile: !!host.mobile,
       state: publicState(), session: session ? session.view() : null,
       items: core.ITEMS, sets: core.SETS, bells: core.BELLS,
@@ -496,9 +549,16 @@ const calls = {
   start: () => startSession(),
   startWith: () => startSession(true),
   createRoom() { if (!state.room) setRoom(together.newCode()); },
-  joinRoom(text) { const c = together.parseCode(text); if (c) setRoom(c); return !!c; },
+  /** Vale el código de la pareja y el personal, que además dice quién soy. */
+  joinRoom(text) {
+    const mine = together.parsePersonal(text), c = mine ? mine.room : together.parseCode(text);
+    if (!c) return false;
+    if (state.room !== c) setRoom(c, mine && mine.person);
+    else if (mine && mine.person !== state.person) { state.person = mine.person; state.friend = null; gather(); changed(); link.publish(); pushFriend(true); }
+    return true;
+  },
   leaveRoom: () => setRoom(null),
-  copyCode() { if (state.room) host.copy(together.showCode(state.room)); },
+  copyCode(mine) { if (state.room) host.copy(mine === true ? together.showPersonal(state.room, state.person) : together.showCode(state.room)); },
   cheer,
   sendNote(raw) {
     if (!link || !state.friend) return 'no';
@@ -522,6 +582,15 @@ const calls = {
       store.saveNotes(box); if (link) link.publish(); pushNotes();
     }
     return withGift(n);
+  },
+  heartNote(ts) {
+    const n = box.in.find((x) => x.ts === ts && x.read);
+    if (!n) return false;
+    n.heart = true;
+    store.saveNotes(box);
+    if (link) link.publish();
+    pushNotes();
+    return true;
   },
   wearGift(ts) { const n = box.in.find((x) => x.ts === ts && x.read && x.gift); if (n) { gifts.wear(state, n.gift); changed(); } },
   study: studyAction,
