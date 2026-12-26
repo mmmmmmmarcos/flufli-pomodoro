@@ -40,6 +40,39 @@ function addExam(s, e) {
   s.exams.push({ id: id('e', s.exams) + Math.random().toString(36).slice(2, 5), title: t, date, time, uid, subjectId: sid });
   return true;
 }
+/* Plan hasta el examen: minutos que se le quieren dedicar, repartidos entre los días que faltan.
+   Cuenta lo estudiado de su asignatura desde que se hizo el plan. Lo que un día no se hace, se reparte entre los demás. */
+const MIN = 60000;
+function planExam(s, eid, min, now = new Date()) {
+  const e = s.exams.find((x) => x.id === eid), n = Math.round(Number(min));
+  if (!e || !Number.isFinite(n)) return false;
+  if (n <= 0) { delete e.plan; return true; }
+  if (!subject(s, e.subjectId)) return false;
+  e.plan = { min: Math.min(30000, Math.max(30, n)), from: e.plan ? e.plan.from : dayKey(now) };
+  return true;
+}
+function examSubject(s, eid, sid) { const e = s.exams.find((x) => x.id === eid); if (e && subject(s, sid)) { e.subjectId = sid; delete e.plan; } }
+function planOf(s, e, now) {
+  if (!e.plan || !subject(s, e.subjectId)) return null;
+  const today = dayKey(now), days = daysTo(e.date, now);
+  let before = 0, did = 0;
+  for (const [k, ms] of Object.entries(s.bySubject[e.subjectId] || {})) if (k === today) did = ms; else if (k >= e.plan.from && k < today) before += ms;
+  did = Math.floor(did / MIN); before = Math.floor(before / MIN);
+  const rest = Math.max(0, e.plan.min - before), quota = days > 0 ? Math.min(rest, Math.ceil(rest / days / 5) * 5) : 0;
+  return { min: e.plan.min, done: before + did, today: quota, did, left: Math.max(0, quota - did) };
+}
+/** Avisa una vez al día de cada plan cumplido. */
+function planNews(s, now) {
+  const day = dayKey(now), out = [];
+  if (!s.planTold || s.planTold.day !== day) s.planTold = { day, ids: [] };
+  for (const e of s.exams) {
+    const p = e.plan && planOf(s, e, now);
+    if (!p || !p.today || p.left || !p.did || s.planTold.ids.includes(e.id)) continue;
+    s.planTold.ids.push(e.id);
+    out.push(`Por hoy ya has cumplido con ${subject(s, e.subjectId).name}`);
+  }
+  return out;
+}
 const removeExam = (s, eid) => { s.exams = s.exams.filter((x) => x.id !== eid); };
 const daysTo = (date, now) => { const [y, m, d] = date.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5); };
 const upcoming = (s, now) => s.exams.map((e) => ({ ...e, days: daysTo(e.date, now) })).filter((e) => e.days >= 0).sort((a, b) => a.days - b.days || (a.time || '').localeCompare(b.time || ''));
@@ -79,4 +112,4 @@ function readIcs(text, now = new Date()) {
 function icsUrl(text) {
   try { const u = new URL(String(text).trim().replace(/^webcals?:/i, 'https:')); return u.protocol === 'https:' ? u.href : null; } catch { return null; }
 }
-module.exports = { COLORS, addSubject, renameSubject, removeSubject, subject, addExam, removeExam, upcoming, countdown, readIcs, icsUrl, dayKey };
+module.exports = { COLORS, addSubject, renameSubject, removeSubject, subject, addExam, removeExam, planExam, planOf, planNews, examSubject, upcoming, countdown, readIcs, icsUrl, dayKey };

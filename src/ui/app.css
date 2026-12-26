@@ -354,3 +354,26 @@ tbody th { font-weight: 600; }
 
 .size { flex-wrap: nowrap !important; }
 .size output { font-weight: 700; min-width: 52px; text-align: right; }
+
+/* Plan de examen, reto de la semana y respuestas a notas */
+.exam .plan { grid-column: 2 / -1; }
+.exam .plan .inline { margin: 2px 0; font-size: 15px; } .exam .plan .hint { margin: 2px 0 0; } .exam .plan .track { margin: 6px 0 5px; }
+.today-plan { background: var(--tint); border-radius: 18px; padding: 12px 14px; margin-bottom: 16px; }
+.today-plan h3 { margin: 0 0 8px; }
+.today-plan button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--paper); color: var(--ink); border: 2px solid transparent; border-radius: 14px; padding: 8px 14px; font: 600 15px 'Nunito Sans'; cursor: pointer; }
+.today-plan button + button { margin-top: 6px; }
+.today-plan button[aria-pressed=true] { border-color: var(--c); } .today-plan button:disabled { cursor: default; }
+.today-plan span { flex: 1; min-width: 0; } .today-plan small { display: block; color: var(--soft); font-size: 13px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-plan b { font: 700 17px Grandstander; white-space: nowrap; }
+.challenge { background: var(--tint); border: 2px solid transparent; border-radius: 18px; padding: 14px 18px; margin-bottom: 18px; }
+.challenge.won { border-color: var(--go); }
+.challenge strong { font: 700 19px/1.25 Grandstander; } .challenge p { margin: 2px 0 8px; } .challenge > p:last-child { margin: 8px 0 0; }
+.who2 { display: grid; grid-template-columns: 92px 1fr auto; gap: 12px; align-items: center; margin: 5px 0; }
+.who2 span { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .who2 .track { margin: 0; height: 12px; background: var(--paper); } .who2 .track b { background: var(--pom); }
+.twin { margin: 0; font-weight: 600; }
+.reply { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; margin-bottom: 16px; } .reply[hidden] { display: none; } #rdQuick { display: contents; }
+.reply button { display: inline-flex; align-items: center; gap: 6px; background: var(--tint); color: var(--ink); border: 2px solid transparent; border-radius: 13px; padding: 6px 12px; font: 600 14px 'Nunito Sans'; cursor: pointer; }
+.reply button:hover { border-color: var(--pom); } .reply svg { width: 18px; height: 16px; color: #f0567a; }
+.reply button[aria-pressed=true] { border-color: #f0567a; }
+.set > #joinForm { grid-column: 2; display: flex; align-items: flex-end; gap: 9px; } .set > #joinForm label { flex: 1; min-width: 0; } .set > #joinForm input { width: 100%; }
+.code.mine { flex-wrap: nowrap; margin: 0; } .code.mine span { font-size: 13px; min-width: 0; overflow-wrap: anywhere; }

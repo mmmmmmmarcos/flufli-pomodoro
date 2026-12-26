@@ -8,7 +8,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/core.test.js test/updates.test.js test/progress.test.js test/together.test.js test/bond.test.js test/notes.test.js test/study.test.js test/extras.test.js test/novedades.test.js",
+    "test": "node --test test/core.test.js test/updates.test.js test/progress.test.js test/together.test.js test/bond.test.js test/notes.test.js test/study.test.js test/extras.test.js test/novedades.test.js test/pareja.test.js",
     "dist": "electron-builder --win nsis --x64 --publish never",
     "test:app": "node test/e2e.js",
     "release": "electron-builder --win nsis --x64 --publish always",

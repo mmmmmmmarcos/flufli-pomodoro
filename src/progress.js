@@ -1,7 +1,7 @@
 // Meta diaria, racha y logros. Lógica pura.
 const { ITEMS, SETS } = require('./catalog');
 const bond = require('./bond');
-const MIN = 60000, GOAL_COINS = 10, JOINT_COINS = 50;
+const MIN = 60000, GOAL_COINS = 10, JOINT_COINS = 50, CHALLENGE_COINS = 80;
 
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
@@ -9,6 +9,39 @@ const monday = (d) => addDays(d, -((d.getDay() + 6) % 7));
 const weekKey = (d) => dayKey(monday(d));
 const mins = (s, d) => Math.floor((s.history[dayKey(d)] || 0) / MIN);
 const weekMinutes = (s, now) => { const m = monday(now); let ms = 0; for (let i = 0; i < 7; i++) ms += s.history[dayKey(addDays(m, i))] || 0; return Math.floor(ms / MIN); };
+
+/* La semana de cada persona, que puede repartirse entre su ordenador y su móvil. daily: minutos de lunes a domingo. */
+/** Lo de esta semana que no sale del historial: minutos a la vez y programas completos. */
+function mark(s, now) { const key = weekKey(now); if (s.weekly.key !== key) s.weekly = { key, togetherMs: 0, programs: 0 }; return s.weekly; }
+function rawWeek(s, now) {
+  const m = monday(now), key = weekKey(now), w = s.weekly.key === key ? s.weekly : { togetherMs: 0, programs: 0 };
+  return { key, min: weekMinutes(s, now), daily: Array.from({ length: 7 }, (_, i) => mins(s, addDays(m, i))), together: Math.floor(w.togetherMs / MIN), programs: w.programs };
+}
+const joinWeeks = (a, b, k = 1) => {
+  if (!b || a.key !== b.key) return a;
+  const n = (x, y) => Math.max(0, x + k * (y || 0));
+  return { key: a.key, min: n(a.min, b.min), daily: a.daily.map((x, i) => n(x, (b.daily || [])[i])), together: n(a.together, b.together), programs: n(a.programs, b.programs) };
+};
+/** Lo de este aparato, sin lo que vino en una copia de otro: eso ya lo cuenta el otro. */
+const deviceWeek = (s, now) => joinWeeks(rawWeek(s, now), s.brought, -1);
+/** Lo mío, sumando mis otros aparatos. */
+const myWeek = (s, now) => joinWeeks(s.elsewhere ? deviceWeek(s, now) : rawWeek(s, now), s.elsewhere);
+
+/* Reto de la semana: uno distinto cada lunes, el mismo para los dos porque sale de la fecha.
+   each: tiene que llegar cada uno. sum: entre los dos. max: lo que hacéis a la vez (cada app lo mide por su lado). */
+const CHALLENGES = [
+  { id: 'dias', text: 'Estudiad cada uno 4 días', hint: 'Cuentan los días con 20 minutos o más.', how: 'each', goal: 4, unit: 'días', of: (w) => w.daily.filter((m) => m >= 20).length },
+  { id: 'vez', text: 'Estudiad 3 horas a la vez', hint: 'Cuentan los minutos en los que estudiáis los dos.', how: 'max', goal: 180, unit: 'min', of: (w) => w.together },
+  { id: 'programas', text: 'Completad 8 programas entre los dos', hint: 'Cuentan los programas acabados con 25 minutos de estudio o más.', how: 'sum', goal: 8, unit: 'programas', of: (w) => w.programs },
+  { id: 'iguales', text: 'Llegad a 4 horas cada uno', hint: 'Cuentan todos los minutos de la semana.', how: 'each', goal: 240, unit: 'min', of: (w) => w.min },
+  { id: 'dia', text: 'Estudiad cada uno 2 horas en un solo día', hint: 'Vale cualquier día de la semana, no hace falta que sea el mismo.', how: 'each', goal: 120, unit: 'min', of: (w) => Math.max(...w.daily) },
+];
+function challenge(s, now = new Date()) {
+  const m = monday(now), n = Math.round((Date.UTC(m.getFullYear(), m.getMonth(), m.getDate()) - Date.UTC(2026, 11, 28)) / 6048e5), c = CHALLENGES[((n % CHALLENGES.length) + CHALLENGES.length) % CHALLENGES.length];
+  const f = s.friend, w = f && f.week, key = weekKey(now), me = c.of(myWeek(s, now)), them = w && w.key === key && w.daily ? c.of(w) : 0;
+  const total = c.how === 'sum' ? me + them : c.how === 'max' ? Math.max(me, them) : Math.min(me, them);
+  return { id: c.id, text: c.text, hint: c.hint, how: c.how, goal: c.goal, unit: c.unit, coins: CHALLENGE_COINS, me, them, total, ready: !!(w && w.daily), done: s.challengePaid === key || (!!f && me > 0 && total >= c.goal), left: 7 - ((now.getDay() + 6) % 7) };
+}
 
 /** Días cumplidos seguidos. Cada semana se perdonan s.restDays días; hoy no cuenta como fallo hasta que acaba. */
 function streak(s, now) {
@@ -83,10 +116,16 @@ function check(s, now = new Date()) {
   }
   s.bestStreak = Math.max(s.bestStreak, streak(s, now));
   const f = s.friend, w = weekKey(now);
-  if (s.room && f && f.week.key === w && s.jointPaid !== w && weekMinutes(s, now) > 0 && weekMinutes(s, now) + f.week.min >= s.joint.min) {
+  const own = s.room && f ? myWeek(s, now).min : 0;
+  if (own > 0 && f.week.key === w && s.jointPaid !== w && own + f.week.min >= s.joint.min) {
     s.jointPaid = w;
     s.coins += JOINT_COINS;
     out.push(`¡Meta semanal con ${f.name}! +${JOINT_COINS} monedas`);
+  }
+  if (s.room && f && f.week.key === w && s.challengePaid !== w && challenge(s, now).done) {
+    s.challengePaid = w;
+    s.coins += CHALLENGE_COINS;
+    out.push(`¡Reto de la semana conseguido con ${f.name}! +${CHALLENGE_COINS} monedas`);
   }
   for (const a of ACHIEVEMENTS) {
     if (s.unlocked[a.id] || a.now(s) < a.goal) continue;
@@ -100,7 +139,7 @@ function check(s, now = new Date()) {
 /** Lo que necesita la ventana para pintar el progreso. */
 const summary = (s, now = new Date()) => ({
   today: mins(s, now), met: !!s.goalDays[dayKey(now)], streak: streak(s, now), restLeft: restLeft(s, now),
-  week: weekMinutes(s, now), weekKey: weekKey(now), bond: bond.summary(s),
+  week: myWeek(s, now).min, weekKey: weekKey(now), challenge: s.room ? challenge(s, now) : null, bond: bond.summary(s),
   achievements: ACHIEVEMENTS.map((a) => ({ id: a.id, name: a.name, text: a.text, unit: a.unit, goal: a.goal, coins: a.coins, item: a.item, now: Math.min(a.goal, a.now(s)), date: s.unlocked[a.id] || null })),
 });
-module.exports = { lastWeek, ACHIEVEMENTS, streak, restLeft, weekMinutes, weekKey, check, summary, dayKey };
+module.exports = { mark, rawWeek, deviceWeek, joinWeeks, CHALLENGES, challenge, lastWeek, ACHIEVEMENTS, streak, restLeft, weekMinutes, weekKey, check, summary, dayKey };

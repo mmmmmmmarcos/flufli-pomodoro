@@ -163,6 +163,7 @@ const views = {
     return `<div class="subjects" role="group" aria-label="Qué vas a estudiar"><span>Estudiar</span>
       <button data-subject="" aria-pressed="${!state.subjectId}">Lo que toque</button>${list.map((x) => `<button data-subject="${x.id}" aria-pressed="${state.subjectId === x.id}" style="--c:${tone(x)}"><i></i>${esc(x.name)}</button>`).join('')}
       <button class="more" data-calview="asignaturas">${list.length ? 'Editar' : 'Añadir asignaturas'}</button></div>
+    ${todayPlan()}
     <div role="radiogroup" aria-label="Programa">${programs().map((p) => {
       const bar = Array.from({ length: p.blocks }, (_, i) => `<i style="flex:${p.study}"></i>${i < p.blocks - 1 ? `<i class="r" style="flex:${p.rest}"></i>` : ''}`).join('');
       return `<div class="progrow"><button class="prog" role="radio" aria-checked="${p.id === chosen().id}" data-prog="${esc(p.id)}">
@@ -221,7 +222,7 @@ const views = {
     const month30 = (id) => { const b = state.bySubject[id] || {}, from = new Date(); from.setDate(from.getDate() - 30); return Object.entries(b).filter(([k]) => k >= key(from)).reduce((n, [, ms]) => n + ms, 0); };
     return `${list.length ? list.map((e) => { const x = sub(e.subjectId); return `<div class="exam${e.days <= 3 ? ' soon' : ''}"><div class="left"><b>${e.days === 0 ? 'Hoy' : e.days}</b>${e.days ? (e.days === 1 ? 'día' : 'días') : ''}</div>
         <div><strong>${esc(e.title)}</strong><small>${new Date(e.date + 'T12:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}${e.time ? `, ${e.time}` : ''}</small>${x ? `<small><i class="c" style="background:${tone(x)}"></i>${esc(x.name)}: ${hours(month30(x.id))} en los últimos 30 días</small>` : ''}</div>
-        <button class="x" data-delexam="${e.id}" aria-label="Borrar ${esc(e.title)}">Borrar</button></div>`; }).join('') : '<p class="hint">No hay exámenes a la vista. Añádelos a mano o importa tu calendario.</p>'}
+        <button class="x" data-delexam="${e.id}" aria-label="Borrar ${esc(e.title)}">Borrar</button>${e.days ? examPlan(e, x) : ''}</div>`; }).join('') : '<p class="hint">No hay exámenes a la vista. Añádelos a mano o importa tu calendario.</p>'}
       <h2>Añadir un examen</h2>
       <form id="examForm"><label class="f">Examen<input type="text" name="title" maxlength="60" placeholder="Parcial de Redes" required></label><label class="f">Día<input type="date" name="date" min="${key(new Date())}" required></label><label class="f">Hora<input type="time" name="time"></label>
         <label class="f">Asignatura<select name="subjectId"><option value="">La que diga el nombre</option>${state.subjects.filter((x) => !x.hidden).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label><button class="plain">Guardar examen</button></form>
@@ -300,7 +301,7 @@ const views = {
       <p>Verás su mascota al lado de la tuya con su cuenta atrás, podréis mandaros ánimos y compartir una meta semanal.</p>
       <div class="pair"><div><h3>Empezar</h3><p class="hint">Crea un código y pásaselo a la otra persona.</p><button class="go" data-room="create">Crear código</button></div>
       <form id="joinForm"><h3>Ya tengo un código</h3><label class="f">Código<input type="text" name="code" placeholder="FLUFLI-…" autocomplete="off" spellcheck="false" required></label><button class="plain">Conectar</button></form></div>
-      ${data.mobile ? '<p class="hint">Si ya usas Juntos en el ordenador, desconéctalo allí antes de usarlo aquí: cada persona, un solo aparato.</p>' : ''}
+      <p class="hint">¿Ya usas Juntos en otro aparato tuyo? En ese, abre Juntos, copia el código de «Mi otro aparato» y pégalo aquí.</p>
       <p class="hint">Se comparte el nombre y el aspecto de tu mascota, en qué bloque estás y tus minutos de la semana. Va cifrado: solo lo puede leer quien tenga el código.</p>`;
     const f = link.friend, g = state.prog;
     const net = link.connected ? '' : '<p class="hint warn">Sin conexión ahora mismo. Se vuelve a intentar solo.</p>';
@@ -308,6 +309,9 @@ const views = {
     const end = `<h2>Conexión</h2>${f ? `<div class="set"><span>Código</span>${code}</div>
       <div class="set"><span>Ver su mascota</span><div class="row">${toggle('showFriend', state.showFriend, 'Junto a la mía mientras estudio')}</div></div>
       <div class="set"><span>Mi foto</span><div class="row">${toggle('sharePhoto', state.sharePhoto, 'Que se vea en mi mascota')}</div><p class="hint">Si no la compartes, se verá la cara clásica.</p></div>` : ''}
+      <div class="set"><span>Mi otro aparato</span>${state.twin ? '<p class="twin">Conectado. Tus horas de la semana se suman.</p>' : `<div class="code mine"><span>${state.myCode}</span><button class="plain" data-room="copymine">Copiar</button></div>
+        <form id="joinForm"><label class="f">O pega aquí el del otro<input type="text" name="code" placeholder="FLUFLI-…" autocomplete="off" spellcheck="false" required></label><button class="plain">Unir</button></form>`}
+        <p class="hint">${state.twin ? 'Las monedas y la tienda van aparte en cada aparato.' : 'Solo para ti: sirve para usar Juntos a la vez en tu ordenador y en tu móvil o tableta. No se lo pases a nadie.'}</p></div>
       <div class="set"><span>Desconectar</span><div class="row"><button class="plain" data-room="leave">Dejar de estudiar juntos</button></div></div>`;
     if (!f) return `<h2>Pásale este código</h2>${code}<p>En su Flufli tiene que ir a Juntos, pegarlo en «Ya tengo un código» y pulsar Conectar.</p>${net}<p class="hint">Quien tenga este código puede ver tu mascota y tus minutos. No lo publiques.</p>${end}`;
     const name = esc(f.name), theirs = f.week.key === g.weekKey ? f.week.min : 0, sum = g.week + theirs, pc = (x) => Math.min(100, (x / state.joint.min) * 100);
@@ -323,6 +327,7 @@ const views = {
       ${f.invites || session || busy ? '' : `<p class="hint">Para empezar a la vez, ${name} tiene que actualizar su Flufli.</p>`}
       ${f.notes ? '' : `<p class="hint">Para mandar notas, ${name} tiene que actualizar su Flufli.</p>`}
       ${notesPanel(name)}
+      ${g.challenge ? challengeCard(g.challenge, name) : ''}
       <h2>Meta de esta semana</h2>
       <div class="joint"><b style="width:${pc(g.week)}%"></b><b class="you" style="width:${Math.min(100 - pc(g.week), pc(theirs))}%"></b></div>
       <p><strong>${hours(sum * 60000)}</strong> de ${hours(state.joint.min * 60000)}. ${esc(state.name)} lleva ${hours(g.week * 60000)} y ${name}, ${hours(theirs * 60000)}.</p>
@@ -357,6 +362,30 @@ const views = {
       <div class="set"><span>${esc(data.version)}</span><div class="row"><button class="plain" data-check${update && ['checking', 'downloading', 'ready'].includes(update.state) ? ' disabled' : ''}>Buscar actualizaciones</button></div><p class="hint">${updateText()}</p></div>`;
   },
 };
+/** Plan de un examen: horas que se le quieren dedicar y lo que toca hoy. */
+function examPlan(e, x) {
+  const subs = state.subjects.filter((y) => !y.hidden), p = e.goal;
+  if (!x) return `<div class="plan">${subs.length ? `<label class="inline">Asignatura <select data-examsub="${e.id}"><option value="">Elige una</option>${subs.map((y) => `<option value="${y.id}">${esc(y.name)}</option>`).join('')}</select></label><p class="hint">Con una asignatura puedes hacer un plan de estudio.</p>` : '<p class="hint">Añade antes la asignatura en su pestaña y podrás hacer un plan de estudio.</p>'}</div>`;
+  const field = `<label class="inline">${p ? 'Plan de' : 'Quiero dedicarle'} <input type="number" data-plan="${e.id}" min="0" max="500" step="1" inputmode="numeric" placeholder="0" value="${p ? Math.round(p.min / 6) / 10 : ''}" aria-label="Horas para ${esc(e.title)}"> horas</label>`;
+  if (!p) return `<div class="plan">${field}<p class="hint">Flufli reparte esas horas entre los días que quedan.</p></div>`;
+  const says = p.done >= p.min ? '¡Plan completo!' : p.left ? `Hoy ${p.did ? 'te faltan' : 'tocan'} ${hours(p.left * 60000)}` : 'Por hoy, cumplido';
+  return `<div class="plan">${field}<div class="track"><b style="width:${Math.min(100, (p.done / p.min) * 100)}%;background:${tone(x)}"></b></div><small><b>${says}</b>. Llevas ${hours(p.done * 60000)} de ${hours(p.min * 60000)}.${p.today > 360 ? ' Es mucho para un día: baja las horas o empieza ya.' : ''}</small></div>`;
+}
+/** Lo que toca hoy, en Programas. */
+function todayPlan() {
+  const list = state.upcoming.filter((e) => e.goal && e.goal.today);
+  if (!list.length) return '';
+  return `<div class="today-plan"><h3>Hoy, para tus exámenes</h3>${list.slice(0, 4).map((e) => { const x = state.subjects.find((y) => y.id === e.subjectId), p = e.goal; return `<button data-subject="${x.id}" aria-pressed="${state.subjectId === x.id}"${session ? ' disabled' : ''} style="--c:${tone(x)}"><i class="c" style="background:${tone(x)}"></i><span>${esc(x.name)}<small>${esc(e.title)}, ${e.days === 1 ? 'mañana' : `en ${e.days} días`}</small></span><b>${p.left ? hours(p.left * 60000) : 'Hecho'}</b></button>`; }).join('')}</div>`;
+}
+/** Reto de la semana, el mismo para los dos. */
+function challengeCard(c, name) {
+  const n = (x) => (c.unit === 'min' ? hours(x * 60000) : c.goal === 1 ? x : `${x} de ${c.goal}`), bar = (x) => `<div class="track"><b style="width:${Math.min(100, (x / c.goal) * 100)}%"></b></div>`;
+  const rows = c.how === 'each'
+    ? [[state.name, c.me], [link.friend.name, c.them]].map(([who, x]) => `<div class="who2"><span>${esc(who)}</span>${bar(x)}<b>${n(Math.min(x, c.unit === 'min' ? x : c.goal))}</b></div>`).join('')
+    : `<div class="who2"><span>Juntos</span>${bar(c.total)}<b>${n(c.total)}</b></div>`;
+  return `<h2>Reto de la semana</h2><div class="challenge${c.done ? ' won' : ''}"><strong>${c.text}</strong><p class="hint">${c.hint}</p>${rows}
+    <p>${c.done ? `¡Conseguido! ${c.coins} monedas para cada uno.` : c.ready ? `${c.coins} monedas para cada uno. ${c.left === 1 ? 'Acaba hoy.' : `Quedan ${c.left} días.`}` : `Para jugarlo, ${name} tiene que actualizar su Flufli.`}</p></div>`;
+}
 function dayDetail(k) {
   const ms = state.history[k] || 0, per = state.subjects.map((x) => [x, (state.bySubject[x.id] || {})[k] || 0]).filter(([, v]) => v >= 60000).sort((a, b) => b[1] - a[1]);
   const rest = ms - per.reduce((n, [, v]) => n + v, 0), exams = state.exams.filter((e) => e.date === k);
@@ -388,7 +417,7 @@ function notesPanel(name) {
   if (!mail.in.length && !mail.out.length) return '';
   const wait = unread.length ? `<button class="mail" data-mail="${unread[0].ts}"${mail.canOpen ? '' : ' disabled'}>${unread[0].gift ? PRESENT : ENVELOPE}<span><b>${unread.length === 1 ? `${esc(unread[0].from)} te ha dejado ${unread[0].gift ? 'un regalo' : 'una nota'}` : `Tienes ${unread.length} notas sin abrir`}</b><small>${mail.canOpen ? `Haz clic para abrir${unread[0].gift ? 'lo' : 'la'}` : `Podrás abrir${unread[0].gift ? 'lo' : 'la'} en el descanso`}</small></span></button>` : '';
   const old = read.length ? `<div class="notes">${read.map((n) => `<button data-mail="${n.ts}" aria-label="Nota de ${esc(n.from)}">${noteHTML(n, 104)}</button>`).join('')}</div>` : '';
-  const mine = sent.length ? `<p class="hint">Tus últimas notas: ${sent.map((n) => ({ sent: 'pendiente de entregar', got: 'entregada, sin abrir', read: 'abierta' }[n.status])).join('; ')}.</p>` : '';
+  const mine = sent.length ? `<p class="hint">Tus últimas notas: ${sent.map((n) => ({ sent: 'pendiente de entregar', got: 'entregada, sin abrir', read: n.heart ? 'le ha encantado' : 'abierta' }[n.status])).join('; ')}.</p>` : '';
   return `<h2>Notas</h2>${wait}${old}${mine}`;
 }
 async function readNote(ts) {
@@ -398,6 +427,11 @@ async function readNote(ts) {
   $('rdWhen').textContent = new Date(n.ts).toLocaleString('es', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   $('rdNote').innerHTML = noteHTML(n, 360);
   $('rdWear').hidden = !n.giftView;
+  const can = !!(link.friend && link.friend.notes);
+  $('rdHeart').setAttribute('aria-pressed', !!n.heart);
+  $('rdHeart').innerHTML = `<svg viewBox="-24 -20 48 40" aria-hidden="true">${heart('currentColor')}</svg>${n.heart ? 'Te ha encantado' : 'Me encanta'}`;
+  $('rdQuick').innerHTML = data.replies.map((t) => `<button data-say="${esc(t)}">${esc(t)}</button>`).join('');
+  $('reader').querySelector('.reply').hidden = !can;
   $('reader').dataset.ts = ts;
   if (!$('reader').open) $('reader').showModal();
 }
@@ -501,6 +535,7 @@ $('panel').addEventListener('click', (e) => {
 async function roomAction(what) {
   if (what === 'create') flufli.createRoom();
   if (what === 'copy') { flufli.copyCode(); toast('Código copiado'); }
+  if (what === 'copymine') { flufli.copyCode(true); toast('Código copiado. Pégalo en tu otro aparato, en Juntos.'); }
   if (what === 'with') { Sound.stop(); flufli.startWith(); }
   if (what === 'cheer') toast((await flufli.cheer()) ? `Ánimos enviados a ${link.friend.name}` : 'Espera unos segundos antes de mandar más');
   if (what === 'invite') { Sound.stop(); toast((await flufli.invite(true)) ? `${link.friend.name} tiene 10 minutos para aceptar` : 'No se ha podido invitar. Comprueba la conexión.'); }
@@ -512,6 +547,15 @@ async function roomAction(what) {
 }
 $('rdWear').onclick = () => { flufli.wearGift(Number($('reader').dataset.ts)); $('reader').close(); toast(`${state.name} ya lo lleva puesto`); };
 $('rdOk').onclick = () => $('reader').close();
+$('rdHeart').onclick = async () => { const ts = Number($('reader').dataset.ts); if (await flufli.heartNote(ts)) { await readNote(ts); toast(`${link.friend.name} sabrá que te ha encantado`); } };
+$('rdQuick').onclick = async (e) => {
+  const text = e.target.dataset.say;
+  if (!text) return;
+  $('reader').close();
+  const r = await flufli.sendNote({ text, paper: 1 });
+  toast({ ok: 'Respuesta enviada', later: 'Se enviará cuando haya conexión', full: 'Espera a que reciba tus otras notas' }[r] || 'No se ha podido enviar');
+};
+$('rdWrite').onclick = () => { $('reader').close(); Editor.open(link.friend.name); };
 $('rdDel').onclick = () => { flufli.deleteNote(Number($('reader').dataset.ts)); $('reader').close(); };
 $('leaveNo').onclick = () => $('leave').close();
 $('leaveYes').onclick = () => { $('leave').close(); flufli.leaveRoom(); };
@@ -556,6 +600,8 @@ $('panel').addEventListener('change', (e) => {
     if (k === 'sharePhoto' && on && state.face) shrink(state.face).then((faceSmall) => flufli.set({ sharePhoto: true, faceSmall }));
     else flufli.set({ [k]: on });
   }
+  if (t.dataset.plan) flufli.study('planExam', { id: t.dataset.plan, min: Math.round((Number(String(t.value).replace(',', '.')) || 0) * 60) });
+  if (t.dataset.examsub && t.value) flufli.study('examSubject', { id: t.dataset.examsub, subject: t.value });
   if (t.dataset.task) flufli.study('toggleTask', t.dataset.task);
   if ('ambient' in t.dataset) { flufli.set({ ambient: t.value }); hear(t.value !== 'no', t.value); }
   if (t.id === 'ambVol') { flufli.set({ ambientVolume: Number(t.value) }); if (hearing) Ambient.set(Ambient.playing(), Number(t.value)); }

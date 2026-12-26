@@ -4,6 +4,7 @@ const path = require('path');
 const { defaults, migrate } = require('./core');
 const { ITEMS } = require('./catalog');
 const notes = require('./notes');
+const { isPerson } = require('./together');
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /** Se queda solo con lo que tiene la forma esperada; lo demás, como recién instalado. */
@@ -27,6 +28,11 @@ function tidy(raw) {
   s.custom = s.custom.filter((p) => text(p, 'id', 'name') && p.id.startsWith('mio-') && [p.study, p.rest, p.blocks].every((n) => Number.isFinite(n) && n >= 1 && n <= 180));
   s.subjects = s.subjects.filter((x) => text(x, 'id', 'name', 'color') && /^#[0-9a-f]{6}$/i.test(x.color) && /^[\w-]+$/.test(x.id));
   s.exams = s.exams.filter((x) => text(x, 'id', 'title', 'date') && /^[\w-]+$/.test(x.id) && /^\d{4}-\d\d-\d\d$/.test(x.date));
+  for (const e of s.exams) if (e.plan && !(Number.isFinite(e.plan.min) && text(e.plan, 'from'))) delete e.plan;
+  if (!Number.isFinite(s.weekly.togetherMs) || !Number.isFinite(s.weekly.programs)) s.weekly = base.weekly;
+  if (!isPerson(s.person)) s.person = null;
+  s.planTold = null;
+  s.others = {}; s.elsewhere = null; s.brought = null;
   s.tasks = s.tasks.filter((x) => text(x, 'id', 'text') && /^[\w-]+$/.test(x.id));
   s.decor = s.decor.filter((d) => plain(d) && Number.isFinite(d.x) && Number.isFinite(d.y) && ITEMS.some((i) => i.id === d.id && i.slot === 'mueble')).slice(0, 12);
   if (typeof s.face !== 'string' || !s.face.startsWith('data:image/')) s.face = null;
@@ -40,11 +46,11 @@ function tidy(raw) {
 function tidyNotes(raw) {
   const box = notes.empty();
   if (!plain(raw)) return box;
-  if (Array.isArray(raw.in)) box.in = raw.in.filter((n) => plain(n) && Number.isFinite(n.ts) && notes.clean(n)).map((n) => ({ ...notes.clean(n), ts: n.ts, from: String(n.from || '').slice(0, 18), read: !!n.read }));
+  if (Array.isArray(raw.in)) box.in = raw.in.filter((n) => plain(n) && Number.isFinite(n.ts) && notes.clean(n)).map((n) => ({ ...notes.clean(n), ts: n.ts, from: String(n.from || '').slice(0, 18), read: !!n.read, heart: !!n.heart }));
   if (Array.isArray(raw.seen)) box.seen = raw.seen.filter(Number.isFinite);
   return box;
 }
-const pack = (state, box, sound) => JSON.stringify({ flufli: 1, saved: new Date().toISOString(), state: { ...state, friend: null, deviceId: null, petPos: null }, notes: box, sound });
+const pack = (state, box, sound) => JSON.stringify({ flufli: 1, saved: new Date().toISOString(), state: { ...state, friend: null, others: {}, deviceId: null, petPos: null }, notes: box, sound });
 /** { state, notes, sound } o null si el archivo no es una copia de Flufli. */
 function unpack(text) {
   let d;
