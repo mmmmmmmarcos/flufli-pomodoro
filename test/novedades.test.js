@@ -47,3 +47,12 @@ test('resumen de la semana pasada', () => {
   s.bySubject = { a: { '2026-12-23': 90 * M }, b: { '2026-12-21': 10 * M } };
   assert.deepEqual(progress.lastWeek(s, mon), { total: 120, best: '2026-12-23', bestMin: 90, days: 2, before: 60, weak: { name: 'Mates', min: 10 } });
 });
+test('sincronizar: paso a su bloque y a su reloj sin ganar ni perder minutos', () => {
+  const s = new core.Session(core.defaults(), { id: 'a', ...P });
+  s.tick(10 * M);
+  s.align(friend({ phase: 'rest', done: 1, endsAt: T0 + 3 * M }), T0);
+  assert.deepEqual([s.phase, s.done, s.left, s.program.id, s.state.coins], ['rest', 1, 3 * M, 'a', 10]);
+  s.align(friend({ endsAt: T0 + 28 * M, program: { name: 'y', study: 25, rest: 5, blocks: 4 } }), T0);
+  assert.deepEqual([s.phase, s.done, s.left, s.extra, s.program.id, s.view().total], ['study', 0, 28 * M, 1, 'juntos', 1800]);
+  s.paused = true; s.align(friend(), T0); assert.equal(s.paused, false);
+});

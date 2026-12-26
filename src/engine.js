@@ -134,6 +134,13 @@ const friendNow = () => (state.room ? together.presume(state.friend) : null);
 const friendOnline = () => { const f = friendNow(); return !!f && f.online; };
 const friendStudying = () => { const f = friendNow(); return !!f && f.online && f.phase === 'study' && !f.paused && f.endsAt > Date.now(); };
 const canJoin = () => !session && friendStudying() && !friendNow().guess && state.friend.endsAt - Date.now() > 60000;
+/** Los dos en marcha y descuadrados más de 5 segundos. Solo con lo que ha dicho la otra persona, no con lo que suponemos. */
+function canSync() {
+  const f = session && session.phase !== 'finished' ? friendNow() : null, p = session && session.program;
+  if (!f || !f.online || f.guess || f.paused || !['study', 'rest'].includes(f.phase) || f.endsAt - Date.now() < 5000) return false;
+  return session.paused || session.phase !== f.phase || session.done !== f.done || ['study', 'rest', 'blocks'].some((k) => p[k] !== f.program[k])
+    || Math.abs(f.endsAt - last - session.left) > 5000;
+}
 /* Notas: se pueden abrir en cualquier momento menos mientras estudias. */
 const withGift = (n) => ({ ...n, giftView: n.gift ? gifts.view(n.gift) : null });
 const canOpenNotes = () => !session || session.phase !== 'study';
@@ -152,7 +159,7 @@ let shownFriend = '', beside = false, inviteIn = null;
 /** La invitación que hemos mandado y sigue en pie. */
 const inviteOut = () => (state.invite && state.invite.until > Date.now() ? state.invite : null);
 function pushFriend(force) {
-  const v = state.room ? { linked: true, connected: !!link && link.connected(), friend: state.friend && { ...friendNow(), canJoin: canJoin() }, invited: inviteIn && !session && inviteIn.until > Date.now() ? { ts: inviteIn.ts, program: inviteIn.program } : null, waiting: !!inviteOut() } : { linked: false };
+  const v = state.room ? { linked: true, connected: !!link && link.connected(), friend: state.friend && { ...friendNow(), canJoin: canJoin(), canSync: canSync() }, invited: inviteIn && !session && inviteIn.until > Date.now() ? { ts: inviteIn.ts, program: inviteIn.program } : null, waiting: !!inviteOut() } : { linked: false };
   const k = JSON.stringify(v);
   if (!force && k === shownFriend) return;
   shownFriend = k;
@@ -319,6 +326,18 @@ function extend(at = Date.now()) {
   pushSession();
   return true;
 }
+/** Botón «Sincronizar»: yo me pongo donde va la otra persona. */
+function syncFriend() {
+  if (!canSync()) return false;
+  if (session.waiting) send(pet, 'hush');
+  last = Date.now();
+  session.align(friendNow(), last);
+  store.save();
+  lastPhase = '';
+  pushSession();
+  pushFriend();
+  return true;
+}
 function switchTo(id) {
   if (!session || !session.switchProgram(core.findProgram(state, id))) return;
   state.programId = id;
@@ -338,6 +357,7 @@ function menu(onlyPrograms) {
     session.canSwitch
       ? { label: 'Cambiar programa', submenu: programs }
       : { label: 'Cambiar programa (en el descanso)', enabled: false },
+    ...(canSync() ? [{ label: `Sincronizar con ${state.friend.name}`, click: syncFriend }] : []),
     ...(friendOnline() ? [{ label: `Mandar ánimos a ${state.friend.name}`, click: cheer }] : []),
     ...(state.friend && state.friend.notes ? [{ label: `Escribir una nota a ${state.friend.name}`, click: () => { host.showWindow(); send(win, 'compose'); } }] : []),
     ...(state.subjects.some((x) => !x.hidden) ? [{ label: 'Asignatura', submenu: [{ id: null, name: 'Ninguna en concreto' }, ...state.subjects.filter((x) => !x.hidden)].map((x) => ({ label: x.name, type: 'radio', checked: x.id === state.subjectId, click: () => { state.subjectId = x.id; changed(); pushSession(); } })) }] : []),
@@ -507,7 +527,7 @@ const calls = {
   study: studyAction,
   redeem(code) { const r = codes.redeem(state, code); if (r && r.items) changed(); return r && r.items ? { id: r.id, name: r.name } : r; },
   deleteNote(ts) { box.in = box.in.filter((x) => x.ts !== ts); store.saveNotes(box); pushNotes(); },
-  extend: () => extend(), invite, answer,
+  extend: () => extend(), syncFriend, invite, answer,
   hide: () => host.hideWindow(),
   pause: () => togglePause(),
   stop: () => finish(),

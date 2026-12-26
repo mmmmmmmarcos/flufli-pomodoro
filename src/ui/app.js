@@ -318,7 +318,8 @@ const views = {
     const says = link.waiting ? 'esperando a que acepte. Empezaréis a la vez' : !f.online ? `Última vez ${seen()}` : f.paused ? 'En pausa' : { study: `Estudiando, quedan ${ends(f)}`, rest: `Descansando, quedan ${ends(f)}`, studyDone: 'A punto de descansar', restDone: 'A punto de volver', finished: 'Ha terminado un programa', idle: 'Tiene la app abierta' }[f.phase];
     return `<div class="duo">${drawScene(state.worn.bg, true)}<figure>${drawFlufli({ face: state.face, worn: state.worn, uid: 'yo' })}<figcaption>${esc(state.name)}</figcaption></figure><figure class="${f.online ? '' : 'away'}">${drawFlufli({ face: f.face, worn: f.worn, mood, uid: 'el' })}<figcaption>${name}</figcaption></figure></div>
       <p class="says">${name}: ${says}</p>${net}
-      <div class="row">${ask}${f.canJoin ? `<button class="go" data-room="with">Unirme a su bloque</button>` : ''}<button class="plain" data-room="cheer"${f.online && link.connected ? '' : ' disabled'}>Mandar ánimos</button><button class="plain" data-room="note"${f.notes ? '' : ' disabled'}>Escribir una nota</button>${f.level >= 7 ? '<button class="plain" data-room="visit">Visitar su habitación</button>' : ''}</div>
+      <div class="row">${ask}${f.canJoin ? `<button class="go" data-room="with">Unirme a su bloque</button>` : ''}${session && f.canSync ? '<button class="go" data-room="sync">Sincronizar los tiempos</button>' : ''}<button class="plain" data-room="cheer"${f.online && link.connected ? '' : ' disabled'}>Mandar ánimos</button><button class="plain" data-room="note"${f.notes ? '' : ' disabled'}>Escribir una nota</button>${f.level >= 7 ? '<button class="plain" data-room="visit">Visitar su habitación</button>' : ''}</div>
+      ${session && f.canSync ? `<p class="hint">Vais descuadrados. Al sincronizar, tú pasas al bloque y a la cuenta atrás de ${name}. No pierdes minutos ni monedas.</p>` : ''}
       ${f.invites || session || busy ? '' : `<p class="hint">Para empezar a la vez, ${name} tiene que actualizar su Flufli.</p>`}
       ${f.notes ? '' : `<p class="hint">Para mandar notas, ${name} tiene que actualizar su Flufli.</p>`}
       ${notesPanel(name)}
@@ -503,6 +504,7 @@ async function roomAction(what) {
   if (what === 'with') { Sound.stop(); flufli.startWith(); }
   if (what === 'cheer') toast((await flufli.cheer()) ? `Ánimos enviados a ${link.friend.name}` : 'Espera unos segundos antes de mandar más');
   if (what === 'invite') { Sound.stop(); toast((await flufli.invite(true)) ? `${link.friend.name} tiene 10 minutos para aceptar` : 'No se ha podido invitar. Comprueba la conexión.'); }
+  if (what === 'sync') toast((await flufli.syncFriend()) ? `Ya vas a la par con ${link.friend.name}` : 'No se ha podido sincronizar');
   if (what === 'uninvite') flufli.invite(false);
   if (what === 'visit') visit();
   if (what === 'note') Editor.open(link.friend.name);

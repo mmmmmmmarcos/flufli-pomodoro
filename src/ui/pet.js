@@ -67,6 +67,7 @@ function friend() {
   const f = link.friend, show = !!(session && state && state.showFriend && f && f.online);
   $('friend').hidden = !show;
   if (!show) return;
+  $('sync').hidden = !f.canSync;
   const mood = f.paused || f.phase === 'rest' ? 'sleep' : 'ok', k = JSON.stringify([f.face, f.worn, mood]);
   if (k !== drawnFriend) { drawnFriend = k; $('fpet').innerHTML = drawFlufli({ face: f.face, worn: f.worn, mood, uid: 'amigo' }); }
   const s = Math.max(0, Math.ceil((f.endsAt - Date.now()) / 1000)), timed = !f.paused && ['study', 'rest'].includes(f.phase);
@@ -101,6 +102,7 @@ pet.addEventListener('pointerup', up(false));
 pet.addEventListener('pointercancel', up(true));
 pet.addEventListener('lostpointercapture', up(true));
 pet.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) flufli.petClick(); } });
+$('sync').addEventListener('click', async () => { if (await flufli.syncFriend()) Acts.say('¡A la par!'); });
 $('more').addEventListener('click', () => flufli.extend());
 $('swap').addEventListener('click', () => flufli.petMenu(true));
 document.addEventListener('contextmenu', (e) => { e.preventDefault(); flufli.petMenu(false); });

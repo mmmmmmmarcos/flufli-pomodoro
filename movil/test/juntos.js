@@ -21,7 +21,9 @@ async function until(what, fn) { for (let i = 0; i < 100; i++) { if (await fn())
     window.FlufliNativo = { readFile: async ({ name }) => ({ text: localStorage.getItem(K + name) }), writeFile: async ({ name, text }) => localStorage.setItem(K + name, text), sync: nada, drain: async () => ({ events: [] }), status: async () => ({ notifications: true, exact: true, battery: true, debug: true }), keepOn: nada, theme: nada, addListener() {} };
   }, `ws://127.0.0.1:${wsp}`);
   const code = t.newCode(), seen = {}, notes = [];
-  const pc = t.connect({ code, id: 'pc', brokers: [`mqtt://127.0.0.1:${tcp}`], me: () => ({ name: 'Ordenador', worn: defaults().worn, decor: [], phase: 'idle', joint: { min: 600, at: 0 }, notes: true, invites: true, level: 999, owned: [], got: [], read: [] }), onStatus() {}, onCheer() { seen.cheer = true; }, onFriend(f) { seen.friend = f; }, onNote(n) { notes.push(n); }, onInvite(i) { seen.invite = i; }, onAnswer(a) { seen.answer = a; } });
+  const mine = { name: 'Ordenador', worn: defaults().worn, decor: [], phase: 'idle', joint: { min: 600, at: 0 }, notes: true, invites: true, level: 999, owned: [], got: [], read: [] };
+  fs.mkdirSync(path.join(__dirname, '../resultados'), { recursive: true });
+  const pc = t.connect({ code, id: 'pc', brokers: [`mqtt://127.0.0.1:${tcp}`], me: () => ({ ...mine }), onStatus() {}, onCheer() { seen.cheer = true; }, onFriend(f) { seen.friend = f; }, onNote(n) { notes.push(n); }, onInvite(i) { seen.invite = i; }, onAnswer(a) { seen.answer = a; } });
   await p.goto(`http://127.0.0.1:${port}/`); await p.waitForSelector('.prog'); await p.click('[data-tab=juntos]');
   await p.fill('#joinForm input', t.showCode(code)); await p.click('#joinForm button');
   await until('el móvil al ordenador', () => seen.friend); assert.equal(seen.friend.name, 'Flufli');
@@ -36,6 +38,13 @@ async function until(what, fn) { for (let i = 0; i < 100; i++) { if (await fn())
   await p.click('[data-room=invite]'); await until('la invitación', () => seen.invite); assert.equal(seen.invite.program.study, 25); await p.waitForSelector('[data-room=uninvite]');
   await p.evaluate(() => localStorage.setItem('guia', '1'));
   pc.answer({ to: seen.invite.ts, yes: true }); await until('empezar los dos', async () => (await phase()) === 'study');
+  // Descuadrados: el otro va por el descanso; al pulsar Sincronizar, el móvil se pone igual y lo cuenta.
+  Object.assign(mine, { phase: 'rest', done: 1, endsAt: Date.now() + 200000, program: { name: 'Clásico', study: 25, rest: 5, blocks: 4 } }); pc.publish();
+  const pet = p.frameLocator('#mascota'); await pet.locator('#sync:not([hidden])').waitFor(); await p.screenshot({ path: path.join(__dirname, '../resultados/sincronizar.png') });
+  await pet.locator('#sync').click(); await until('ponerse a la par', async () => (await phase()) === 'rest'); await until('que se sepa', () => seen.friend.phase === 'rest' && Math.abs(seen.friend.endsAt - mine.endsAt) < 1500);
+  await until('esconder el botón', async () => !(await pet.locator('#sync').isVisible())); assert.equal(await p.evaluate(async () => (await flufli.init()).session.done), 1);
+  Object.assign(mine, { phase: 'study', done: 0, endsAt: Date.now() + 1200000 }); pc.publish(); await pet.locator('#sync:not([hidden])').waitFor(); await pet.locator('#sync').click(); await until('volver a estudiar', () => seen.friend.phase === 'study');
+  Object.assign(mine, { phase: 'idle', done: 0, endsAt: 0 }); pc.publish();
   // Pantalla apagada: el móvil se desconecta para no gastar, pero al otro lado sigue estudiando.
   await until('que se sepa que estudia', () => seen.friend.phase === 'study');
   await p.evaluate(() => { window.oculta = true; Object.defineProperty(document, 'hidden', { get: () => window.oculta }); document.dispatchEvent(new Event('visibilitychange')); });

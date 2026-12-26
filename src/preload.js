@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('flufli', {
   pause: () => ipcRenderer.send('pause'),
   stop: () => ipcRenderer.send('stop'),
   extend: () => ipcRenderer.invoke('extend'),
+  syncFriend: () => ipcRenderer.invoke('syncFriend'),
   invite: (on) => ipcRenderer.invoke('invite', on),
   answer: (yes) => ipcRenderer.invoke('answer', yes),
   interact: (kind, arg) => ipcRenderer.invoke('interact', kind, arg),

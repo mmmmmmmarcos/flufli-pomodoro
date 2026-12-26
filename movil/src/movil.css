@@ -93,3 +93,4 @@ dialog { max-width: calc(100vw - 20px); max-height: calc(100dvh - 24px - var(--t
 .flufli .body, .flufli .blink, .swim { animation-play-state: paused; }
 .vivo .flufli .body, .vivo .flufli .blink, .vivo .swim { animation-play-state: running; }
 .ringing .flufli .body { animation: hop .7s ease-in-out 40; }
+.estudiando #toast { bottom: auto; top: calc(24px + var(--top)); } /* sin tapar el reloj */
