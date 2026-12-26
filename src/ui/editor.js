@@ -83,5 +83,5 @@ const Editor = (() => {
     g.clearRect(0, 0, 400, 400); text.value = prev = ''; undo = []; tool = 'write'; sync();
     toast(r === 'ok' ? `${sent}. ${name} lo verá en su descanso.` : 'Nota guardada. Se enviará cuando vuelva la conexión.');
   };
-  return { open(name) { el('edTitle').textContent = `Nota para ${name}`; sync(); if (!el('editor').open) el('editor').showModal(); if (tool === 'write') text.focus(); } };
+  return { draft: () => !!(text.value.trim() || gift || !blank()), open(name) { el('edTitle').textContent = `Nota para ${name}`; sync(); if (!el('editor').open) el('editor').showModal(); if (tool === 'write') text.focus(); } };
 })();

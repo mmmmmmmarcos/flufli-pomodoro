@@ -16,7 +16,21 @@ const ui = (f) => path.join(__dirname, 'ui', f);
 
 let store, state, win, pet, drag, updates, engine, quitting = false;
 
+// La ventana escondida mientras se estudia se descarga (libera su memoria) y se vuelve a crear, igual que estaba, al abrirla.
+const REST = app.isPackaged ? 45000 : Number(process.env.FLUFLI_REST) || 0; // en desarrollo, apagado salvo que se pida
+let restTimer, ready = false, later = [], was = {};
 const send = (w, ch, v) => { if (w && !w.isDestroyed()) w.webContents.send(ch, v); };
+/** Lo que no viene en init espera a que la ventana esté lista. */
+const sendWin = (ch, v) => { if (!ready && ['summary', 'compose'].includes(ch)) later.push([ch, v]); else send(win, ch, v); };
+async function restWindow() {
+  const w = win, idle = () => w && w === win && !w.isDestroyed() && engine.session && !w.isVisible();
+  if (!idle()) return;
+  const tab = await w.webContents.executeJavaScript('resting()').catch(() => null); // null: hay algo a medio escribir
+  if (!idle()) return;
+  if (!tab) { restTimer = setTimeout(restWindow, REST); return; }
+  was = { tab, bounds: w.getNormalBounds(), max: w.isMaximized() };
+  w.destroy();
+}
 /* ---------- Calendarios por enlace ---------- */
 async function fetchIcs(url) {
   const r = await net.fetch(url, { signal: AbortSignal.timeout(20000), credentials: 'omit' });
@@ -67,17 +81,22 @@ function lockDown(w) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1060, height: 720, minWidth: 940, minHeight: 620, show: false,
+    width: 1060, height: 720, ...was.bounds, minWidth: 940, minHeight: 620, show: false,
     title: 'Flufli Pomodoro', icon: path.join(__dirname, '../build/icon.png'),
     backgroundColor: engine.dark ? '#2b2339' : '#dff1ea', webPreferences: webPreferences(),
   });
   win.removeMenu();
   lockDown(win);
-  win.loadFile(ui('index.html'));
-  win.once('ready-to-show', () => win.show());
+  ready = false;
+  const own = win, { tab, max } = was;
+  was = {};
+  win.loadFile(ui('index.html'), { hash: tab });
+  win.once('ready-to-show', () => { if (own.isDestroyed()) return; if (max) own.maximize(); own.show(); });
+  win.on('show', () => clearTimeout(restTimer));
+  win.on('hide', () => { clearTimeout(restTimer); if (REST && engine.session) restTimer = setTimeout(restWindow, REST); });
   // Con una sesión en marcha, cerrar la ventana solo la esconde: Flufli sigue contando.
   win.on('close', (e) => { if (engine.session && !quitting) { e.preventDefault(); win.hide(); } });
-  win.on('closed', () => { win = null; engine.windowClosed(); });
+  win.on('closed', () => { if (win !== own) return; clearTimeout(restTimer); win = null; ready = false; engine.windowClosed(); });
 }
 function showWindow() {
   if (!win) return createWindow();
@@ -136,7 +155,7 @@ function endDrag() { if (drag) clearInterval(drag.timer); drag = null; }
 const host = {
   version: app.getVersion(), scale: () => petScale(), theme: (dark) => { nativeTheme.themeSource = dark ? 'dark' : 'light'; },
   openPet() { zoomed = false; createPet(); },
-  closePet() { const p = pet; pet = null; endDrag(); if (p && !p.isDestroyed()) p.destroy(); },
+  closePet() { if (!win && !quitting) createWindow(); const p = pet; pet = null; endDrag(); if (p && !p.isDestroyed()) p.destroy(); },
   placePet(resized) { if (!drag || resized) placePet(); if (resized) send(pet, 'scale', petScale()); },
   attention() { if (win) win.flashFrame(true); },
   raisePet() { if (pet) pet.moveTop(); },
@@ -156,6 +175,7 @@ function wire() {
   ipcMain.handle('init', (e) => init(win && e.sender === win.webContents ? 'win' : 'pet'));
   for (const [name, fn] of Object.entries(calls)) { ipcMain.handle(name, (_e, ...a) => fn(...a)); on(name, fn); }
   ipcMain.handle('backup', backupAction);
+  on('ready', () => { ready = true; for (const [ch, v] of later.splice(0)) send(win, ch, v); });
   on('resetPet', () => { state.petPos = null; placePet(); engine.changed(); });
   on('installUpdate', () => { if (!engine.session) { quitting = true; store.save(); updates.install(); } });
   on('petMenu', (programs) => { if (engine.session && pet) Menu.buildFromTemplate(engine.menu(programs)).popup({ window: pet }); });
@@ -231,7 +251,7 @@ else {
     store = openStore(app.getPath('userData'));
     state = store.state;
     updates = startUpdates({ app, onChange: (s) => send(win, 'update', s) });
-    engine = createEngine({ store, host, brokers: BROKERS, speed: SPEED, send: (to, ch, v) => send(to === 'win' ? win : pet, ch, v) });
+    engine = createEngine({ store, host, brokers: BROKERS, speed: SPEED, send: (to, ch, v) => (to === 'win' ? sendWin(ch, v) : send(pet, ch, v)) });
     wire();
     engine.start();
     createWindow();
@@ -242,5 +262,6 @@ else {
     for (const ev of ['display-removed', 'display-metrics-changed']) screen.on(ev, placePet);
   });
   app.on('before-quit', () => { quitting = true; if (store) store.save(); if (engine) engine.bye(); });
-  app.on('window-all-closed', () => app.quit());
+  // Un momento después: al acabar una sesión puede que la ventana se esté volviendo a crear.
+  app.on('window-all-closed', () => setImmediate(() => { if (!BrowserWindow.getAllWindows().length) app.quit(); }));
 }
