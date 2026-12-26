@@ -230,6 +230,17 @@ class Session {
     this.left += EXTRA.min * MIN;
     return true;
   }
+  /** Ponerse justo donde va la otra persona: su programa, su bloque y su cuenta atrás. No da ni quita minutos. */
+  align(f, now = Date.now()) {
+    const g = f.program, p = this.program;
+    if (['study', 'rest', 'blocks'].some((k) => g[k] !== p[k])) this.program = { id: 'juntos', ...g };
+    this.start(f.phase);
+    this.done = Math.min(f.done, this.program.blocks - 1);
+    this.left = Math.max(1000, f.endsAt - now);
+    if (f.phase === 'study') this.extra = Math.min(EXTRA.max, Math.max(0, Math.ceil((this.left / MIN - this.program.study) / EXTRA.min)));
+    this.paused = false;
+    this.joined = true; // el extra, sobre lo que ha estudiado cada uno
+  }
   /** Se puede cambiar en cuanto acaba un bloque de estudio; el nuevo empieza desde su bloque 1. */
   get canSwitch() { return ['studyDone', 'rest', 'restDone'].includes(this.phase); }
   switchProgram(p) {

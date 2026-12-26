@@ -59,11 +59,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // Ana estudia y Marcos se une
   let np = b.app.waitForEvent('window'); await b.w.click('[data-do=start]'); const pb = await np; await pb.waitForSelector('svg');
   await a.w.waitForSelector('[data-room=with]', { timeout: 9000 }); await wait(300); await a.shot('6-juntos');
-  np = a.app.waitForEvent('window'); await a.w.click('[data-room=with]'); const pa = await np; await pa.waitForSelector('#friend:not([hidden]) svg', { timeout: 9000 }); await pb.waitForSelector('#friend:not([hidden]) svg', { timeout: 9000 });
+  np = a.app.waitForEvent('window'); await a.w.click('[data-room=with]'); const pa = await np; await pa.waitForSelector('#friend:not([hidden]) #fpet svg', { timeout: 9000 }); await pb.waitForSelector('#friend:not([hidden]) #fpet svg', { timeout: 9000 });
   await wait(1200);
   const left = async (p, s) => { const [m, x] = (await p.textContent(s)).split(':').map(Number); return m * 60 + x; };
   assert(Math.abs((await left(pa, '#clock')) - (await left(pb, '#clock'))) <= 2, 'van a la vez');
   assert(Math.abs((await left(pa, '#clock')) - (await left(pa, '#fbubble strong'))) <= 2);
+  // descuadrados: Ana para un rato y Marcos se pone a la par
+  await pa.waitForSelector('#sync', { state: 'hidden' });
+  await b.w.evaluate(() => flufli.pause()); await wait(7000); await b.w.evaluate(() => flufli.pause());
+  await pa.waitForSelector('#sync:not([hidden])', { timeout: 9000 }); await a.shot('6b-descuadrados', pa); await pa.click('#sync'); await pa.waitForSelector('#sync', { state: 'hidden', timeout: 9000 });
+  assert(Math.abs((await left(pa, '#clock')) - (await left(pb, '#clock'))) <= 2, 'otra vez a la vez'); assert(Math.abs((await left(pa, '#clock')) - (await left(pa, '#fbubble strong'))) <= 2);
+  await pb.waitForSelector('#sync', { state: 'hidden', timeout: 9000 });
   const size = () => a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.getTitle() === 'Flufli').getBounds());
   assert.equal((await size()).width, 390);
   await a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.getTitle() !== 'Flufli').show());
