@@ -2,7 +2,7 @@
   "name": "flufli-movil",
   "private": true,
   "author": "Marcos",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Flufli Pomodoro para Android",
   "scripts": {
     "web": "node web.js",

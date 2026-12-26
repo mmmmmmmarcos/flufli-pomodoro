@@ -72,6 +72,11 @@ const open = () => sh(`am start -W -n ${PKG}/app.flufli.pomodoro.MainActivity`);
   await w.evaluate(() => flufli.stop()); await wait(2);
   assert.equal(notes().length, 0); assert.doesNotMatch(sh(`dumpsys activity services ${PKG}`), /isForeground=true/);
 
+  console.log('Busca en GitHub y descarga la versión publicada');
+  // La app de prueba lleva otro nombre: la descarga llega entera y bien, y solo entonces se rechaza.
+  let found; for (let i = 0; i < 4 && !(found && found.sha256); i++) { if (i) await wait(20); found = await w.evaluate(() => probarBusqueda().catch((e) => ({ error: e.message }))); console.log(found); }
+  assert.match(found.version || '', /^\d+\.\d+\.\d+$/);
+  assert.match(await w.evaluate((x) => Capacitor.Plugins.Flufli.update({ url: x.url, sha256: x.sha256 }).then(() => 'bien', (e) => e.message), found), /no es una versión más nueva/);
   console.log('Se actualiza sola, sin tocar nada, y conserva los datos');
   const next = fs.readFileSync(process.argv[3]), srv = require('http').createServer((q, r) => { r.writeHead(200, { 'content-length': next.length }); r.end(next); });
   await new Promise((r) => srv.listen(8099, r));

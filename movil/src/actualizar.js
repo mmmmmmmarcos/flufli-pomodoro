@@ -57,4 +57,4 @@ function start({ Nativo, version, fetchText, onChange, busy, flush, perms, refre
   setInterval(check, 4 * 3600e3);
   return { get: () => status, check, install };
 }
-module.exports = { pick, start };
+module.exports = { LIST, pick, start };
