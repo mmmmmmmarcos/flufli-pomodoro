@@ -239,8 +239,10 @@ const host = {
   showWindow: () => studying(false), hideWindow: () => studying(!!engine.session),
   async fetchText(url) {
     const r = await (Nativo === window.FlufliNativo ? Nativo : CapacitorHttp).get({ url, responseType: 'text', connectTimeout: 20000, readTimeout: 20000 });
-    if (r.status !== 200 || String(r.data).length > 8e6) throw new Error('respuesta ' + r.status);
-    return String(r.data);
+    // Capacitor entrega ya leído lo que llega como JSON, aunque se le pida texto.
+    const text = typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
+    if (r.status !== 200 || text.length > 8e6) throw new Error('respuesta ' + r.status);
+    return text;
   },
   copy: (t) => navigator.clipboard.writeText(t),
   async saveSound(text) { try { await Nativo.writeFile({ name: 'timbre-propio.txt', text }); return true; } catch { return false; } },
@@ -280,6 +282,8 @@ ready = (async () => {
   await catchUp();
   if (!engine.session) sync(null);
   await refreshPerms();
+  // Solo en la app de prueba: el emulador busca en GitHub por el mismo camino que la app de verdad.
+  if (perms.debug) window.probarBusqueda = async () => actualizar.pick(JSON.parse(await host.fetchText(actualizar.LIST)), '0.0.1');
   updates = actualizar.start({ Nativo, version, fetchText: host.fetchText, onChange: (s) => send('win', 'update', s), busy: () => !!engine.session, flush, perms: () => perms, refresh: refreshPerms });
 })();
 $('menu').querySelector('.row button').onclick = () => $('menu').close();

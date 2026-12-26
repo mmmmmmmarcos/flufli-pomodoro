@@ -454,7 +454,7 @@ function updateText() {
     latest: 'Tienes la última versión.',
     downloading: `Descargando la versión ${esc(update.version)}${update.percent ? `: ${update.percent} %` : ''}`,
     ready: `La versión ${esc(update.version)} está lista. ${data.mobile ? 'Se instala sola al salir de la app, si no estás estudiando.' : 'Se instala al cerrar la app.'}`,
-    error: 'No se pudo buscar o descargar la actualización. Comprueba tu conexión y vuelve a intentarlo.',
+    error: `No se pudo buscar o descargar la actualización. Vuelve a intentarlo en un rato.${data.mobile ? ' Si sigue igual, <a href="https://github.com/mmmmmmmarcos/flufli-pomodoro/releases" target="_blank">descárgala a mano</a>: es la que pone «Android».' : ''}`,
   }[update.state];
 }
 function render(force) {

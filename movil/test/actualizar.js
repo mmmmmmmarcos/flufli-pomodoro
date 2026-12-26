@@ -16,7 +16,7 @@ const WWW = path.join(__dirname, '../www'), TYPES = { '.html': 'text/html', '.js
       const F = {}, nada = async () => ({});
       window.FlufliNativo = { readFile: async ({ name }) => ({ text: F[name] }), writeFile: async ({ name, text }) => { F[name] = text; }, sync: nada, drain: async () => ({ events: [] }), keepOn: nada, theme: nada,
         status: async () => ({ notifications: true, exact: true, battery: true, install: window.permiso }), open: async (x) => { window.pedido.push(x); }, addListener(n, fn) { window.oir[n] = fn; },
-        get: async () => ({ status: 200, data: JSON.stringify([{ tag_name: 'android-v9.1.0', assets: [{ name: 'Flufli-9.1.0.apk', digest: 'sha256:' + 'b'.repeat(64), browser_download_url: 'https://x/a.apk' }] }]) }),
+        get: async () => ({ status: 200, data: [{ tag_name: 'android-v9.1.0', assets: [{ name: 'Flufli-9.1.0.apk', digest: 'sha256:' + 'b'.repeat(64), browser_download_url: 'https://x/a.apk' }] }] }) /* ya leído, como lo entrega Capacitor */,
         update: async (x) => { window.pedido.push(x); }, install: async (x) => { window.pedido.push(x); } };
       localStorage.setItem('guia', '1');
     }, allowed);
