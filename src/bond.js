@@ -13,7 +13,7 @@ const IDEAS = [
 const MAX_CARESS = 5, BALL_GOAL = 5, IDEA_COINS = 2, LEVEL_COINS = 20, MAX_LEVEL = 10;
 const need = (level) => 10 * level * (level - 1); // puntos para llegar a cada nivel: 0, 20, 60, 120, 200...
 const levelOf = (p) => { let n = 1; while (n < MAX_LEVEL && p >= need(n + 1)) n++; return n; };
-const fresh = () => ({ caress: 0, snack: null, ball: false, idea: false });
+const fresh = () => ({ caress: 0, snack: null, ball: false, idea: false, ppt: false, quiz: false });
 
 /** Devuelve { ok, points, news }. Cada cosa puntúa una vez por descanso (las caricias, hasta cinco). */
 function interact(s, session, kind, arg) {
@@ -26,22 +26,30 @@ function interact(s, session, kind, arg) {
     if (!x || p.snack || s.coins < x.price) return { ok: false };
     s.coins -= x.price;
     p.snack = x.id;
+    s.feats['eat-' + x.id] = 1;
     points = x.points;
   } else if (kind === 'ball') {
     const n = Number.isInteger(arg) ? Math.min(999, Math.max(0, arg)) : 0;
     s.ballBest = Math.max(s.ballBest, n);
     if (!p.ball && n >= BALL_GOAL) { p.ball = true; points = 3; }
+  } else if (kind === 'ppt') {
+    if (!p.ppt) { p.ppt = true; points = 2; }
+  } else if (kind === 'quiz') {
+    if (!p.quiz) { p.quiz = true; s.coins += IDEA_COINS; points = 4; }
   } else if (kind === 'idea') {
     if (p.idea) return { ok: false };
     p.idea = true;
     s.coins += IDEA_COINS;
     points = 4;
   } else return { ok: false };
-  const before = levelOf(s.bond);
+  return { ok: true, points, news: grow(s, points) };
+}
+/** Suma amistad. Devuelve los avisos de nivel. */
+function grow(s, points) {
+  const before = levelOf(s.bond), news = [];
   s.bond += points;
-  const news = [];
   for (let n = before + 1; n <= levelOf(s.bond); n++) { s.coins += LEVEL_COINS; news.push(`¡Amistad nivel ${n}! +${LEVEL_COINS} monedas`); }
-  return { ok: true, points, news };
+  return news;
 }
 const summary = (s) => { const level = levelOf(s.bond); return { level, max: level === MAX_LEVEL, points: s.bond - need(level), next: need(level + 1) - need(level), ballBest: s.ballBest }; };
-module.exports = { SNACKS, IDEAS, need, levelOf, fresh, interact, summary };
+module.exports = { SNACKS, IDEAS, need, levelOf, grow, fresh, interact, summary };

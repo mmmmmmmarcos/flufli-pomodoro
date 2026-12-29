@@ -5,6 +5,7 @@ const MIN = 60000, GOAL_COINS = 10, JOINT_COINS = 50, CHALLENGE_COINS = 80;
 
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
+const daysAfter = (d, n) => dayKey(addDays(d, n));
 const monday = (d) => addDays(d, -((d.getDay() + 6) % 7));
 const weekKey = (d) => dayKey(monday(d));
 const mins = (s, d) => Math.floor((s.history[dayKey(d)] || 0) / MIN);
@@ -86,6 +87,8 @@ function lastWeek(s, now) {
 const owned = (s, id) => s.owned.includes(id);
 const total = (s) => Math.floor(Object.values(s.history).reduce((a, b) => a + b, 0) / MIN);
 const H = 60;
+/** Fines de semana con los dos días estudiados. */
+const weekends = (s) => Object.entries(s.history).filter(([k, ms]) => { const d = new Date(k + 'T12:00'); return ms >= 20 * MIN && d.getDay() === 6 && (s.history[daysAfter(d, 1)] || 0) >= 20 * MIN; }).length;
 // Cada logro: progreso actual y objetivo, y un premio en monedas o un artículo que no se vende.
 const ACHIEVEMENTS = [
   { id: 'hora', name: 'Primera hora', text: 'Estudia 1 hora en total', goal: H, unit: 'min', now: total, coins: 20 },
@@ -104,6 +107,15 @@ const ACHIEVEMENTS = [
   { id: 'pelota', name: 'Malabarista', text: 'Da 20 toques seguidos a la pelota', goal: 20, unit: 'toques', now: (s) => s.ballBest, coins: 40 },
   { id: 'juntos1', name: 'Mejor en compañía', text: 'Estudia 1 hora a la vez con tu compañía', goal: H, unit: 'min', now: (s) => Math.floor(s.togetherMs / MIN), item: 'collar-corazon' },
   { id: 'juntos10', name: 'Picnic para dos', text: 'Estudia 10 horas a la vez con tu compañía', goal: 10 * H, unit: 'min', now: (s) => Math.floor(s.togetherMs / MIN), item: 'picnic' },
+  // Secretos: no se dice qué hay que hacer hasta que salen.
+  { id: 'alondra', secret: true, name: 'Alondra', text: 'Estudia 10 minutos entre las 5 y las 7 de la mañana', goal: 10, unit: 'min', now: (s) => Math.floor((s.feats.early || 0) / MIN), coins: 40 },
+  { id: 'nocturna', secret: true, name: 'Ave nocturna', text: 'Estudia 10 minutos pasada la medianoche', goal: 10, unit: 'min', now: (s) => Math.floor((s.feats.owl || 0) / MIN), coins: 40 },
+  { id: 'gourmet', secret: true, name: 'Paladar fino', text: 'Dale a probar todas las comidas', goal: bond.SNACKS.length, unit: 'comidas', now: (s) => bond.SNACKS.filter((x) => s.feats['eat-' + x.id]).length, coins: 40 },
+  { id: 'manos', secret: true, name: 'Mano ganadora', text: 'Gana tres veces seguidas a piedra, papel o tijera', goal: 3, unit: 'veces', now: (s) => s.ppt.best, coins: 50 },
+  { id: 'finde', secret: true, name: 'Ni en domingo', text: 'Estudia 20 minutos un sábado y otros 20 el domingo siguiente', goal: 1, unit: 'veces', now: weekends, coins: 40 },
+  { id: 'sietes', secret: true, name: 'Tres sietes', text: 'Junta 777 monedas justas', goal: 1, unit: 'veces', now: (s) => (s.coins === 777 ? 1 : 0), coins: 77 },
+  { id: 'coleccion', secret: true, name: 'Vitrina llena', text: 'Recibe los ocho detalles distintos de las visitas', goal: 8, unit: 'detalles', now: (s) => Object.keys(s.souvenirs).length, coins: 80 },
+  { id: 'maestro', secret: true, name: 'Memoria de búho', text: 'Acierta 100 preguntas de repaso', goal: 100, unit: 'preguntas', now: (s) => s.feats.cards || 0, item: 'buhito' },
 ];
 
 /** Reparte los premios que toquen. Devuelve los avisos que hay que enseñar. */
@@ -140,6 +152,6 @@ function check(s, now = new Date()) {
 const summary = (s, now = new Date()) => ({
   today: mins(s, now), met: !!s.goalDays[dayKey(now)], streak: streak(s, now), restLeft: restLeft(s, now),
   week: myWeek(s, now).min, weekKey: weekKey(now), challenge: s.room ? challenge(s, now) : null, bond: bond.summary(s),
-  achievements: ACHIEVEMENTS.map((a) => ({ id: a.id, name: a.name, text: a.text, unit: a.unit, goal: a.goal, coins: a.coins, item: a.item, now: Math.min(a.goal, a.now(s)), date: s.unlocked[a.id] || null })),
+  achievements: ACHIEVEMENTS.map((a) => (a.secret && !s.unlocked[a.id] ? { id: a.id, secret: true, date: null } : { secret: !!a.secret, id: a.id, name: a.name, text: a.text, unit: a.unit, goal: a.goal, coins: a.coins, item: a.item, now: s.unlocked[a.id] ? a.goal : Math.min(a.goal, a.now(s)), date: s.unlocked[a.id] || null })),
 });
-module.exports = { mark, rawWeek, deviceWeek, joinWeeks, CHALLENGES, challenge, lastWeek, ACHIEVEMENTS, streak, restLeft, weekMinutes, weekKey, check, summary, dayKey };
+module.exports = { daysAfter, mark, rawWeek, deviceWeek, joinWeeks, CHALLENGES, challenge, lastWeek, ACHIEVEMENTS, streak, restLeft, weekMinutes, weekKey, check, summary, dayKey };

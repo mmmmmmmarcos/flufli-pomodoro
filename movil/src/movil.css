@@ -90,7 +90,17 @@ dialog { max-width: calc(100vw - 20px); max-height: calc(100dvh - 24px - var(--t
 .permisos { margin-bottom: 16px; }
 
 /* Ahorro de batería: quieto salvo cuando el cuerpo lleva .vivo (lo pone movil.js cada 20 segundos). Los gestos y saltos no cambian. */
-.flufli .body, .flufli .blink, .swim { animation-play-state: paused; }
-.vivo .flufli .body, .vivo .flufli .blink, .vivo .swim { animation-play-state: running; }
+.flufli .body, .flufli .blink, .flufli .mini, .swim { animation-play-state: paused; }
+.vivo .flufli .body, .vivo .flufli .blink, .vivo .flufli .mini, .vivo .swim { animation-play-state: running; }
 .ringing .flufli .body { animation: hop .7s ease-in-out 40; }
 .estudiando #toast { bottom: auto; top: calc(24px + var(--top)); } /* sin tapar el reloj */
+
+/* Repaso, ritmo y caritas en pantallas estrechas */
+@media (max-width: 600px) {
+  .review { grid-template-columns: 44px 1fr; } .review .go { grid-column: 1 / -1; }
+  #cardForm { grid-template-columns: 1fr; gap: 8px; }
+  .mood { grid-template-columns: 96px 1fr 42px 58px; gap: 9px; }
+  #rate { padding: 9px 14px 11px; } #rate b { flex: 1; } #rateFaces { order: 3; flex: 1 0 100%; display: grid; grid-template-columns: repeat(4, 1fr); }
+  #rateFaces button { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 13px; min-width: 0; }
+  .deckhead { flex-wrap: wrap; }
+}

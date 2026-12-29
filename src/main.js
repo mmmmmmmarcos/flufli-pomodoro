@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, clipboard, dialog, net, ipcMain, screen, powerMonitor, nativeTheme } = require('electron');
+const { app, globalShortcut, BrowserWindow, Menu, clipboard, dialog, net, ipcMain, screen, powerMonitor, nativeTheme } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const core = require('./core');
@@ -152,10 +152,21 @@ function createPet() {
 }
 function endDrag() { if (drag) clearInterval(drag.timer); drag = null; }
 
+/* Atajo de teclado: solo está cogido mientras hay una sesión. */
+let keyOk = true;
+function shortcut() {
+  globalShortcut.unregisterAll();
+  keyOk = true;
+  if (!state.shortcut) return;
+  try { keyOk = globalShortcut.register(state.shortcut, () => engine.hotkey()); } catch { keyOk = false; }
+  if (!engine.session) globalShortcut.unregisterAll();
+}
+
 const host = {
+  shortcut, shortcutOk: () => keyOk,
   version: app.getVersion(), scale: () => petScale(), theme: (dark) => { nativeTheme.themeSource = dark ? 'dark' : 'light'; },
-  openPet() { zoomed = false; createPet(); },
-  closePet() { if (!win && !quitting) createWindow(); const p = pet; pet = null; endDrag(); if (p && !p.isDestroyed()) p.destroy(); },
+  openPet() { zoomed = false; createPet(); setImmediate(shortcut); },
+  closePet() { globalShortcut.unregisterAll(); if (!win && !quitting) createWindow(); const p = pet; pet = null; endDrag(); if (p && !p.isDestroyed()) p.destroy(); },
   placePet(resized) { if (!drag || resized) placePet(); if (resized) send(pet, 'scale', petScale()); },
   attention() { if (win) win.flashFrame(true); },
   raisePet() { if (pet) pet.moveTop(); },

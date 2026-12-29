@@ -13,6 +13,7 @@ const BULB = svg('<path d="M24 4a14 14 0 0 0-8 25q2 2 2 6h12q0-4 2-6a14 14 0 0 0
 
 const Play = (() => {
   let from = '', gift = null, open = null; // open: la nota que se está leyendo
+  let quiz = null, rival = false, said = '', saidTimer, waiting; // quiz: { list, i, shown, right }; said: resultado del último juego
   let info = { snacks: [], ideas: [] }, view = 'menu', shown = '', mail = { in: [] }, idea = '', game = null, joyUntil = 0, rub = 0, lastPos = null, caressed = false;
   const resting = () => !!session && session.phase === 'rest' && !session.paused;
   const done = () => (session && session.play) || {};
@@ -23,9 +24,9 @@ const Play = (() => {
 
   function render() {
     const on = resting() && !game;
-    const reading = view === 'note' || view === 'reply';
+    const reading = ['note', 'reply', 'quiz'].includes(view);
     if (!reading || !resting()) $('letter').hidden = true;
-    if (!resting()) { view = 'menu'; caressed = false; if (game) stop(false); }
+    if (!resting()) { view = 'menu'; quiz = null; said = ''; clearTimeout(waiting); caressed = false; if (game) stop(false); }
     flufli.petZoom(!!game || reading); // con la mascota pequeña no se leería ni se podría jugar
     $('play').hidden = !on;
     if (!on) { shown = ''; return; }
@@ -34,21 +35,41 @@ const Play = (() => {
     const html = view === 'note' ? btn('heart', HEART, open.heart ? 'Ya sabe que te ha encantado' : 'Me encanta', open.heart ? 'off' : '') + (gift ? btn('wear', 'Ponérselo', 'Ponerle el regalo', 'txt main') : btn('reply', REPLY, 'Responder'))
         + (news.length && !gift ? btn('note', 'Siguiente', 'Abrir la siguiente nota', 'txt') + btn('menu', '✕', 'Cerrar la nota') : btn('menu', 'Cerrar', 'Cerrar la nota', gift ? 'txt' : 'txt main'))
       : view === 'reply' ? info.replies.map((t, i) => btn('say:' + i, clean(t), `Responder: ${clean(t)}`, 'txt')).join('') + btn('back', '✕', 'Volver a la nota')
+      : view === 'quiz' ? (quiz.shown ? btn('grade:1', 'La sabía', 'La sabía', 'txt main') + btn('grade:0', 'No la sabía', 'No la sabía', 'txt') : btn('show', 'Ver respuesta', 'Ver la respuesta', 'txt main')) + btn('menu', '✕', 'Dejar el repaso')
+      : view === 'games' ? btn('ball', BALL, 'Jugar a la pelota') + btn('ppt', HANDS.tijera, 'Piedra, papel o tijera') + (link.friend && link.friend.canVisit ? btn('visit', DOOR, `Ir a ver a ${clean(link.friend.name)}`) : '') + btn('menu', '✕', 'Cerrar')
+      : view === 'rival' ? btn('versus:0', clean(state.name), `Contra ${clean(state.name)}`, 'txt') + btn('versus:1', clean(link.friend.name), `Contra ${clean(link.friend.name)}`, 'txt main') + btn('games', '✕', 'Volver')
+      : view === 'ppt' ? Object.keys(HANDS).map((h) => btn('hand:' + h, HANDS[h], h)).join('') + btn('games', '✕', 'Volver a los juegos')
+      : view === 'wait' ? btn('games', 'Dejarlo', 'Dejar de esperar', 'txt')
       : view === 'snacks'
       ? info.snacks.map((s) => btn('eat:' + s.id, FOOD[s.id] + (s.price ? `<span class="price">${s.price}</span>` : ''), s.price ? `${s.name}, ${s.price} monedas` : `${s.name}, gratis`, state.coins < s.price ? 'off' : '')).join('') + btn('menu', '✕', 'Cerrar')
       : view === 'idea' ? btn('did', 'Hecho', 'Ya lo he hecho', 'txt main') + btn('other', 'Otra', 'Otra idea', 'txt') + btn('menu', '✕', 'Cerrar')
-        : (news.length ? btn('note', news[0].gift ? PRESENT : ENVELOPE, `Abrir la nota de ${clean(news[0].from)}`, 'mail') : '') + btn('snacks', FOOD.manzana, d.snack ? 'Ya ha comido en este descanso' : 'Darle de comer', d.snack ? 'off' : '') + btn('ball', BALL, 'Jugar a la pelota') + btn('idea', BULB, d.idea ? 'Idea hecha en este descanso' : 'Idea para descansar', d.idea ? 'off' : '');
+        : (news.length ? btn('note', news[0].gift ? PRESENT : ENVELOPE, `Abrir la nota de ${clean(news[0].from)}`, 'mail') : '') + btn('snacks', FOOD.manzana, d.snack ? 'Ya ha comido en este descanso' : 'Darle de comer', d.snack ? 'off' : '') + btn('games', BALL, 'Jugar') + (state.cards.length ? btn('quiz', CARD, 'Repasar tres preguntas') : '') + btn('idea', BULB, d.idea ? 'Idea hecha en este descanso' : 'Idea para descansar', d.idea ? 'off' : '');
     if (html !== shown) { shown = html; $('play').innerHTML = html; $('play').classList.toggle('wrap', view === 'reply'); }
   }
   /** Texto bajo la cuenta atrás. */
-  const label = () => game ? `Toques: ${game.score}` : view === 'note' ? `De ${from}` : view === 'reply' ? '¿Qué le respondes?' : view === 'idea' ? idea : view === 'snacks' ? '¿Qué le das?' : caressed || done().caress ? 'Descanso' : 'Descanso. ¡Acaríciame!';
+  const label = () => game ? `Toques: ${game.score}` : said ? said : view === 'quiz' ? `Repaso, ${quiz.i + 1} de ${quiz.list.length}` : view === 'games' ? '¿A qué jugamos?' : view === 'rival' ? '¿Contra quién?' : view === 'ppt' ? '¿Qué sacas?' : view === 'wait' ? `Esperando a ${link.friend ? link.friend.name : 'tu compañía'}…` : view === 'note' ? `De ${from}` : view === 'reply' ? '¿Qué le respondes?' : view === 'idea' ? idea : view === 'snacks' ? '¿Qué le das?' : caressed || done().caress ? 'Descanso' : 'Descanso. ¡Acaríciame!';
 
   async function act(what) {
     const [a, id] = what.split(':');
-    if (['menu', 'snacks', 'idea'].includes(a)) { view = a; if (a === 'idea') newIdea(); }
+    if (['menu', 'snacks', 'idea', 'games'].includes(a)) { view = a; quiz = null; clearTimeout(waiting); if (a === 'idea') newIdea(); }
     if (a === 'note') {
       const next = mail.in.find((n) => !n.read), n = next && (await flufli.openNote(next.ts));
       if (n) { view = 'note'; open = n; from = n.from; gift = n.giftView ? n.ts : null; $('letter').innerHTML = noteHTML(n, 188); $('letter').hidden = false; joy(6000); }
+    }
+    if (a === 'quiz') {
+      const list = await flufli.study('quiz', { n: 3 });
+      if (list.length) { quiz = { list, i: 0, shown: false, right: 0 }; view = 'quiz'; ask(); }
+    }
+    if (a === 'show') { quiz.shown = true; ask(); }
+    if (a === 'grade') await graded(id === '1');
+    if (a === 'ppt') { rival = false; view = link.friend && link.friend.canDuel ? 'rival' : 'ppt'; }
+    if (a === 'versus') { rival = id === '1'; view = 'ppt'; }
+    if (a === 'hand') await hand(id);
+    if (a === 'visit') {
+      view = 'menu';
+      const r = await flufli.visitFriend();
+      notice([r.ok ? `Has ido a ver a ${link.friend.name} y le has dejado ${r.name}` : 'Ahora no se puede ir. Prueba en un rato.']);
+      if (r.ok) { hearts(3); joy(3000); }
     }
     if (a === 'heart') { open.heart = true; hearts(6); joy(3500); flufli.heartNote(open.ts); }
     if (a === 'reply') view = 'reply';
@@ -65,6 +86,60 @@ const Play = (() => {
     if (a === 'eat') { view = 'menu'; const r = await flufli.interact('snack', id); if (r.ok) { add(FOOD[id], 'food', '', 2200); setTimeout(() => hearts(4), 1700); joy(4500); } }
     if (a === 'did') { view = 'menu'; const r = await flufli.interact('idea'); if (r.ok) { hearts(3); joy(3500); notice(['¡Bien hecho! +2 monedas']); } }
     window.render();
+  }
+  /* Repaso: tres preguntas, sobre la carta. */
+  function ask() {
+    const c = quiz.list[quiz.i];
+    $('letter').innerHTML = `<div class="qcard">${c.subject ? `<small>${clean(c.subject)}</small>` : ''}<p>${clean(c.q)}</p>${quiz.shown ? `<b>${clean(c.a)}</b>` : ''}</div>`;
+    $('letter').hidden = false;
+  }
+  async function graded(ok) {
+    const q = quiz, c = q.list[q.i];
+    q.right += ok; q.i++; q.shown = false;
+    if (ok) hearts(1);
+    const last = q.i >= q.list.length;
+    if (last) { quiz = null; view = 'menu'; } else ask();
+    await flufli.study('gradeCard', { id: c.id, ok });
+    if (!last) return;
+    joy(3000);
+    const r = await flufli.interact('quiz');
+    notice([`${q.right} de ${q.list.length}. ${q.right === q.list.length ? '¡Te las sabes!' : 'Las que fallas vuelven hoy.'}${r.points ? ' +2 monedas' : ''}`]);
+  }
+  /* Piedra, papel o tijera. */
+  const tellGame = (t, ms = 2600) => { said = t; clearTimeout(saidTimer); saidTimer = setTimeout(() => { said = ''; window.render(); }, ms); };
+  function result(r, who) {
+    add(`<span>${HANDS[r.mine]}<i>Tú</i></span><span>${HANDS[r.theirs]}<i>${clean(who)}</i></span>`, `duel ${r.res > 0 ? 'won' : r.res < 0 ? 'lost' : ''}`, '', 2600);
+    tellGame(r.win === undefined ? (r.res > 0 ? '¡Ganas tú!' : r.res < 0 ? `Gana ${who}` : 'Empate') : `${r.res > 0 ? 'Ganas tú' : r.res < 0 ? `Gana ${who}` : 'Empate'}. Vais ${r.win} a ${r.lose}`);
+    if (r.res > 0) hearts(3);
+    if (r.res < 0 && !rival) joy(2200);
+  }
+  async function hand(h) {
+    const r = await flufli.ppt(h, rival);
+    if (!r) { view = 'games'; return tellGame(rival ? 'Ya no está en el descanso' : 'Ahora no se puede'); }
+    if (!r.wait) return result(r, state.name);
+    if (view !== 'ppt') return; // ya ha contestado
+    view = 'wait';
+    waiting = setTimeout(() => { if (view === 'wait') { view = 'games'; tellGame('No ha contestado'); window.render(); } }, 45000);
+  }
+  /** Llega algo del duelo: la otra persona ha sacado, o ya hay resultado. */
+  function duel(d) {
+    if (!resting() || !link.friend) return;
+    const name = link.friend.name;
+    if (d.asked) {
+      if (game || !['menu', 'games', 'rival', 'ppt'].includes(view)) return notice([`${name} quiere jugar a piedra, papel o tijera`]);
+      rival = true; view = 'ppt';
+      tellGame(`${name} ya ha sacado. ¿Y tú?`, 6000);
+    } else { clearTimeout(waiting); rival = true; view = 'ppt'; result(d, name); }
+    window.render();
+  }
+  /** La otra mascota pasa a saludar. */
+  function visit(v) {
+    if (!resting()) return;
+    document.body.classList.add('visited');
+    add(`<div class="gift-bubble">${SOUVENIR_ART[v.gift]}</div>${drawFlufli({ face: v.face, worn: v.worn, mood: 'happy', uid: 'visita' })}`, 'visitor', '', 6500);
+    setTimeout(() => hearts(5), 1400);
+    joy(6500);
+    setTimeout(() => document.body.classList.remove('visited'), 6500);
   }
   $('play').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act(b.dataset.act); });
 
@@ -127,6 +202,6 @@ const Play = (() => {
     if (n) notice([n > best ? `¡Nuevo récord! ${n} ${n === 1 ? 'toque' : 'toques'}` : `${n} ${n === 1 ? 'toque' : 'toques'}. Récord: ${best}`]);
   }
   /** true si no hay nada que explicar durante el descanso. */
-  const calm = () => !game && view === 'menu' && (caressed || !!done().caress);
-  return { render, label, calm, hearts, happy: () => !!game || Date.now() < joyUntil, playing: () => !!game, setup: (d) => { info = d; mail = d.notes; }, notes: (m) => { mail = m; if (resting()) window.render(); } };
+  const calm = () => !game && view === 'menu' && !said && (caressed || !!done().caress);
+  return { duel, visit, render, label, calm, hearts, happy: () => !!game || Date.now() < joyUntil, playing: () => !!game, setup: (d) => { info = d; mail = d.notes; }, notes: (m) => { mail = m; if (resting()) window.render(); } };
 })();

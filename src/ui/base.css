@@ -21,9 +21,11 @@ body { margin: 0; font: 15px/1.45 'Nunito Sans', 'Segoe UI', sans-serif; color: 
 .flufli .body { transform-origin: 100px 198px; animation: breathe 4s ease-in-out infinite; }
 .flufli.mood-sleep .body { animation-duration: 6.5s; }
 .flufli .blink { transform-origin: 100px 118px; animation: blink 5.5s infinite; }
+.flufli .mini { animation: mini 7s ease-in-out infinite; }
 .hop .flufli .body { animation: hop .55s cubic-bezier(.3,1.5,.6,1); }
 .ringing .flufli .body { animation: hop .7s ease-in-out infinite; }
 @keyframes breathe { 50% { transform: scale(1.012, .975); } }
+@keyframes mini { 0%, 82%, 88%, 94%, 100% { transform: none; } 85% { transform: translateY(-9px); } 91% { transform: translateY(-5px); } }
 @keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.1); } }
 @keyframes hop { 0%, 100% { transform: none; } 20% { transform: scale(1.07, .9); } 55% { transform: translateY(-13px) scale(.96, 1.05); } 85% { transform: scale(1.05, .94); } }
 @media (prefers-reduced-motion: reduce) { *, .flufli * { animation: none !important; transition: none !important; } }

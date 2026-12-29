@@ -9,6 +9,7 @@
   <div id="floor"></div><div id="rug"></div>
   <div id="decor"></div>
   <div id="flufli"></div>
+  <div id="guest" aria-hidden="true"></div>
   <div id="card">
     <h1 id="name"></h1>
     <p id="status" aria-live="polite"></p>
@@ -19,6 +20,7 @@
 </section>
 <main>
   <div id="update" role="status" hidden><span></span><button class="plain">Reiniciar y actualizar</button></div>
+  <div id="rate" role="group" aria-label="¿Qué tal ha ido?" hidden><b>¿Qué tal ha ido?</b><span id="rateFaces"></span><button id="rateNo" aria-label="Ahora no">✕</button></div>
   <nav role="tablist" id="tabs"></nav>
   <div id="panel" role="tabpanel" tabindex="-1"></div>
 </main>
@@ -46,9 +48,11 @@
 <dialog id="visit"><h2 id="vsTitle"></h2><div id="vsRoom" class="visit"></div><div class="row"><button class="go" id="vsOk">Volver a casa</button></div></dialog>
 <dialog id="invite"><h2 id="inTitle"></h2><p id="inText"></p><div class="row"><button class="plain" id="inNo">Ahora no</button><button class="go" id="inYes">Empezar los dos</button></div></dialog>
 <dialog id="recap"><h2>Tu semana pasada</h2><strong id="rcTotal"></strong><ul id="rcList"></ul><div class="row"><button class="go" id="rcOk">A por esta</button></div></dialog>
+<dialog id="quiz"><h2 id="qzTitle"></h2><div class="qcard"><small id="qzSubject"></small><p id="qzQ"></p><b id="qzA"></b></div><div class="row"><button class="plain" id="qzNo">Dejarlo</button><button class="plain" id="qzBad">No la sabía</button><button class="go" id="qzGood">La sabía</button><button class="go" id="qzShow">Ver respuesta</button></div></dialog>
+<dialog id="reyes"><h2 id="ryTitle">Han pasado los Reyes</h2><p id="ryText"></p><div id="ryBox"></div><div class="row"><button class="plain" id="ryNo">Luego</button><button class="go" id="ryOpen">Abrir</button></div></dialog>
 <dialog id="leave">
   <h2>¿Dejar de estudiar juntos?</h2><p>Se borra la conexión en este ordenador. Para volver hará falta un código nuevo.</p>
   <div class="row"><button class="plain" id="leaveNo">Cancelar</button><button class="go" id="leaveYes">Desconectar</button></div>
 </dialog>
 <div id="toast" role="status"></div>
-<script src="mascot.js"></script><script src="scenes.js"></script><script src="furniture.js"></script><script src="note.js"></script><script src="sounds.js"></script><script src="ambient.js"></script><script src="editor.js"></script><script src="app.js"></script></body></html>
+<script src="mascot.js"></script><script src="scenes.js"></script><script src="furniture.js"></script><script src="cosas.js"></script><script src="note.js"></script><script src="sounds.js"></script><script src="ambient.js"></script><script src="editor.js"></script><script src="app.js"></script></body></html>

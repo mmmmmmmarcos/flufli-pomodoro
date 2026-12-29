@@ -1,5 +1,6 @@
 // Notas entre las dos personas: qué se guarda, qué se puede abrir y qué falta por entregar. Lógica pura.
 const gifts = require('./gifts');
+const cards = require('./cards');
 const SLOTS = 3, KEEP_IN = 30, KEEP_OUT = 12, MAX_IMG = 45000, MAX_TEXT = 220, PAPERS = 4;
 /** Respuestas rápidas, para contestar sin abrir el editor. */
 const REPLIES = ['¡Gracias!', 'Te quiero', '¡Tú puedes!', 'Luego hablamos'];
@@ -11,8 +12,9 @@ function clean(n) {
   const text = typeof n.text === 'string' ? n.text.slice(0, MAX_TEXT) : '';
   const img = typeof n.img === 'string' && n.img.length <= MAX_IMG && /^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(n.img) ? n.img : null;
   const gift = typeof n.gift === 'string' && gifts.valid(n.gift) ? n.gift : null;
-  if (!text.trim() && !img && !gift) return null;
-  return { text, img, gift, paper: Number.isInteger(n.paper) && n.paper >= 0 && n.paper < PAPERS ? n.paper : 0 };
+  const quiz = cards.clean(n.cards); // preguntas de repaso para la otra persona
+  if (!text.trim() && !img && !gift && !quiz) return null;
+  return { ...(quiz ? { cards: quiz } : {}), text, img, gift, paper: Number.isInteger(n.paper) && n.paper >= 0 && n.paper < PAPERS ? n.paper : 0 };
 }
 /** Prepara el envío. Hay tres huecos: null si las tres últimas aún no han llegado. */
 function write(box, raw, now = Date.now()) {

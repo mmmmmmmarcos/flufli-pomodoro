@@ -138,5 +138,7 @@ flufli.onHush(() => { Sound.stop(); hop(); });
 flufli.onReact((how) => (how === 'touch' && Acts.studying() ? Acts.touch() : hop()));
 flufli.onNotice(notice);
 flufli.onNotes(Play.notes);
+flufli.onDuel(Play.duel);
+flufli.onVisit(Play.visit);
 flufli.onFriend((f) => { link = f; friend(); });
 flufli.init().then((d) => { state = d.state; session = d.session; link = d.friend; setScale(d.scale); Play.setup(d); render(); friend(); flufli.petHover(false); });

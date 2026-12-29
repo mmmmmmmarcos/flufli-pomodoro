@@ -33,6 +33,11 @@ contextBridge.exposeInMainWorld('flufli', {
   hide: () => ipcRenderer.send('hide'),
   pause: () => ipcRenderer.send('pause'),
   stop: () => ipcRenderer.send('stop'),
+  sendCards: (sid) => ipcRenderer.invoke('sendCards', sid),
+  ppt: (hand, rival) => ipcRenderer.invoke('ppt', hand, rival),
+  visitFriend: () => ipcRenderer.invoke('visitFriend'),
+  rate: (v) => ipcRenderer.invoke('rate', v),
+  openReyes: () => ipcRenderer.invoke('openReyes'),
   extend: () => ipcRenderer.invoke('extend'),
   syncFriend: () => ipcRenderer.invoke('syncFriend'),
   invite: (on) => ipcRenderer.invoke('invite', on),
@@ -49,5 +54,5 @@ contextBridge.exposeInMainWorld('flufli', {
   petHover: (over) => ipcRenderer.send('petHover', over),
   onState: on('state'), onSession: on('session'), onRing: on('ring'), onHush: on('hush'),
   onReact: on('react'), onSummary: on('summary'), onUpdate: on('update'),
-  onFriend: on('friend'), onScale: on('scale'), onNotes: on('notes'), onCompose: on('compose'), onNotice: on('notice'), onRecap: on('recap'),
+  onFriend: on('friend'), onScale: on('scale'), onNotes: on('notes'), onCompose: on('compose'), onNotice: on('notice'), onRecap: on('recap'), onVisit: on('visit'), onDuel: on('duel'),
 });

@@ -4,6 +4,7 @@ const path = require('path');
 const { defaults, migrate } = require('./core');
 const { ITEMS } = require('./catalog');
 const notes = require('./notes');
+const { SOUVENIRS } = require('./fun');
 const { isPerson } = require('./together');
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -32,6 +33,14 @@ function tidy(raw) {
   if (!Number.isFinite(s.weekly.togetherMs) || !Number.isFinite(s.weekly.programs)) s.weekly = base.weekly;
   if (!isPerson(s.person)) s.person = null;
   s.planTold = null;
+  s.cards = s.cards.filter((c) => text(c, 'id', 'q', 'a', 'due') && /^[\w-]+$/.test(c.id) && [0, 1, 2, 3, 4].includes(c.box)).map((c) => ({ ...c, s: s.subjects.some((x) => x.id === c.s) ? c.s : null }));
+  s.moods = s.moods.filter((m) => plain(m) && Number.isFinite(m.at) && [1, 2, 3, 4].includes(m.v));
+  const nums = (o) => Object.fromEntries(Object.entries(o).filter(([k, v]) => /^[\w-]+$/.test(k) && Number.isFinite(v) && v >= 0));
+  s.feats = nums(s.feats);
+  s.souvenirs = Object.fromEntries(Object.entries(nums(s.souvenirs)).filter(([k]) => Object.hasOwn(SOUVENIRS, k)));
+  s.ppt = { ...base.ppt, ...nums(s.ppt) };
+  s.duel = { ...base.duel, ...nums(s.duel) };
+  s.visitIn = null;
   s.others = {}; s.elsewhere = null; s.brought = null;
   s.tasks = s.tasks.filter((x) => text(x, 'id', 'text') && /^[\w-]+$/.test(x.id));
   s.decor = s.decor.filter((d) => plain(d) && Number.isFinite(d.x) && Number.isFinite(d.y) && ITEMS.some((i) => i.id === d.id && i.slot === 'mueble')).slice(0, 12);
