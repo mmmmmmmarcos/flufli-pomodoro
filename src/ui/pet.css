@@ -114,3 +114,19 @@ html, body { background: transparent; overflow: hidden; height: 100%; }
 #task:hover { border-color: var(--pom); }
 #task.done i { background: var(--pom); }
 #task.done span { text-decoration: line-through; color: var(--soft); }
+
+/* Repaso, juegos y visitas */
+.qcard { background: var(--paper); color: var(--ink); border-radius: 20px; outline: 4px solid var(--pom); min-height: 188px; padding: 16px 14px; display: flex; flex-direction: column; justify-content: center; gap: 8px; text-align: center; }
+.qcard small { font: 700 12px 'Nunito Sans'; color: var(--soft); }
+.qcard p { margin: 0; font: 700 17px/1.2 Grandstander; overflow-wrap: anywhere; }
+.qcard b { font: 700 16px/1.25 'Nunito Sans'; background: var(--tint); border-radius: 12px; padding: 8px 10px; overflow-wrap: anywhere; }
+.qcard:has(p) { max-height: 236px; overflow: hidden; }
+#fx .duel { left: 41px; top: 42px; width: 168px; display: flex; justify-content: space-between; animation: open .3s cubic-bezier(.3,1.5,.6,1); }
+#fx .duel span { width: 78px; background: var(--paper); border: 3px solid var(--line); border-radius: 20px; padding: 8px 10px 5px; text-align: center; }
+#fx .duel svg { display: block; width: 100%; } #fx .duel i { font: 700 12px/1.2 'Nunito Sans'; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fx .duel span:last-child svg { transform: scaleX(-1); }
+#fx .duel.won span:first-child, #fx .duel.lost span:last-child { border-color: var(--go); }
+#fx .visitor { right: -6px; bottom: 14px; width: 104px; z-index: 3; animation: visit 6.5s ease-in-out both; }
+.gift-bubble { width: 42px; height: 42px; margin: 0 auto 2px; background: var(--paper); border: 2px solid var(--line); border-radius: 50%; padding: 5px; }
+@keyframes visit { 0% { transform: translateX(120px); opacity: 0; } 6% { opacity: 1; transform: translate(84px, -8px); } 12% { transform: translate(48px, 0); } 18% { transform: translate(20px, -8px); } 24%, 84% { transform: none; } 30% { transform: translateY(-9px); } 36% { transform: none; } 94% { opacity: 1; } 100% { transform: translateX(120px); opacity: 0; } }
+.visited #friend { opacity: 0; transition: opacity .3s; }

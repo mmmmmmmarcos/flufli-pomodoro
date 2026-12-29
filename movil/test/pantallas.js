@@ -27,7 +27,9 @@ function fake(seed) { // la parte nativa, en memoria del navegador
   await new Promise((r) => srv.once('listening', r));
   const url = `http://127.0.0.1:${srv.address().port}/`;
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
-  const seed = JSON.stringify({ v: 3, unlocked: Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, '2026-12-01'])), coins: 640, theme: 'pastel', name: 'Pelusa', owned: ['gorrolana', 'bufanda'], worn: { head: 'gorrolana', neck: 'bufanda' },
+  const seed = JSON.stringify({ v: 3, unlocked: Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, '2026-12-01'])), coins: 640, theme: 'pastel', name: 'Pelusa', owned: ['gorrolana', 'bufanda'], worn: { head: 'gorrolana', neck: 'bufanda', mini: 'ranita' },
+    subjects: [{ id: 'redes1', name: 'Redes', c: 0 }], cards: [['¿En qué capa trabaja un router?', 'En la de red, la 3'], ['Puerto de HTTPS', '443'], ['¿Bits de una IPv4?', '32']].map(([q, a], i) => ({ id: 'c' + i, s: 'redes1', q, a, box: i, due: '' })),
+    moods: [4, 4, 3, 2, 3, 2, 4].map((v, i) => ({ at: new Date(2026, 11, 10 + i, i % 2 ? 22 : 10).getTime(), min: 50, s: 'redes1', v })),
     history: { '2026-12-21': 70 * 6e4, '2026-12-22': 130 * 6e4 }, custom: [{ id: 'mio-1', name: 'Prueba', study: 10, rest: 5, blocks: 2 }], programId: 'mio-1',
     exams: [{ id: 'e1', title: 'Parcial de Redes', date: '2027-01-08', time: null, uid: null, subjectId: null }], tasks: [{ id: 't1', text: 'Repasar el tema 3', done: false }] });
   const errs = global.errs = [];
@@ -47,7 +49,14 @@ function fake(seed) { // la parte nativa, en memoria del navegador
       assert(Math.max(...wide) <= 1, `${who}: ${t} se sale por un lado (${wide})`);
     }
     await p.tap('[data-tab=calendario]');
-    for (const v of ['semana', 'examenes', 'asignaturas']) { await p.tap(`[data-calview=${v}]`); await wait(100); await shot('3-' + v); }
+    for (const v of ['semana', 'examenes', 'asignaturas', 'repaso', 'ritmo']) {
+      await p.tap(`[data-calview=${v}]`); await wait(100); if (v === 'repaso') { await p.tap('[data-deck=redes1]'); await wait(100); } await shot('3-' + v);
+      assert(await p.evaluate(() => document.getElementById('panel').scrollWidth - document.getElementById('panel').clientWidth) <= 1, `${who}: ${v} se sale por un lado`);
+    }
+    await p.tap('[data-calview=repaso]'); await p.tap('[data-quiz]'); await wait(200); await p.tap('#qzShow'); await wait(100); await shot('3-pregunta'); await p.evaluate(() => document.getElementById('quiz').close());
+    await p.evaluate(() => { document.getElementById('rate').hidden = false; }); await wait(100); await shot('3-caritas'); await p.tap('#rateNo');
+    await p.evaluate(() => guest({ gift: 'flor', face: null, worn: { fur: 'pelo-pixel', look: 'cara-pixel', head: 'gorra', mini: 'pollito' } })); await p.evaluate(() => { document.getElementById('guest').style.animation = 'none'; document.getElementById('guest').style.opacity = 1; }); await shot('3-invitada'); await p.evaluate(() => { document.getElementById('guest').innerHTML = ''; });
+    await p.tap('[data-tab=tienda]'); await p.tap('[data-kind=mini]'); await wait(100); await shot('3-companeros');
     await p.tap('[data-do=start]'); await p.waitForSelector('#guia[open]'); await shot('4-guia'); await p.tap('#guia .go');
     await p.waitForSelector('#mascota'); const pet = p.frameLocator('#mascota'); await pet.locator('svg .body').first().waitFor(); await wait(1500);
     await shot('5-estudio');
@@ -60,6 +69,8 @@ function fake(seed) { // la parte nativa, en memoria del navegador
     await p.clock.setFixedTime(new Date(t0 + 13 * 6e4)); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(600);
     await shot('6-descanso');
     assert.equal(await p.evaluate(() => llamadas.at(-1).phase), 'rest'); assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('archivo:flufli.json')).coins), 650);
+    await pet.locator('[data-act=quiz]').tap(); await wait(300); await pet.locator('[data-act=show]').tap(); await wait(200); await shot('6b-repaso'); await pet.locator('[data-act=menu]').tap(); await wait(100);
+    await pet.locator('[data-act=games]').tap(); await wait(100); await pet.locator('[data-act=ppt]').tap(); await wait(100); await pet.locator('[data-act="hand:papel"]').tap(); await wait(500); await shot('6c-manos'); await wait(2600); await pet.locator('[data-act=games]').tap(); await wait(100); await pet.locator('[data-act=menu]').tap(); await wait(100);
     if (who === 'movil') { // caricia con el dedo, menú, atrás y cierre de la app a mitad
       await p.tap('[data-movil=menu]'); await wait(200); await shot('7-menu'); assert.equal(await p.evaluate(() => flufliAtras()), true);
       const b = await pet.locator('#pet').boundingBox(), cdp = await ctx.newCDPSession(p), T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });

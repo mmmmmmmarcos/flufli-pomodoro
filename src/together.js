@@ -51,7 +51,7 @@ const program = (g) => ({ name: String(g.name || 'Programa').slice(0, 24), study
 function clean(p) {
   if (!p || typeof p !== 'object' || !Number.isFinite(p.ts)) return null;
   const worn = {}, w = p.worn || {}, g = p.program && typeof p.program === 'object' ? p.program : {}, k = p.week || {}, j = p.joint || {};
-  for (const slot of ['fur', 'look', 'bg', 'head', 'eyes', 'neck', 'back']) worn[slot] = ITEMS.some((i) => i.id === w[slot] && i.slot === slot) ? w[slot] : null;
+  for (const slot of ['fur', 'look', 'bg', 'head', 'eyes', 'neck', 'back', 'mini']) worn[slot] = ITEMS.some((i) => i.id === w[slot] && i.slot === slot) ? w[slot] : null;
   return {
     ts: p.ts, name: String(p.name || 'Flufli').slice(0, 18), worn,
     decor: (Array.isArray(p.decor) ? p.decor : []).filter((d) => d && ITEMS.some((i) => i.id === d.id && i.slot === 'mueble')).slice(0, 12).map((d) => ({ id: d.id, x: num(d.x, 2, 98), y: num(d.y, 6, 78) })),
@@ -107,14 +107,14 @@ function cleanInvite(p, now = Date.now()) {
 }
 
 /** me(): lo que se comparte. Devuelve cómo publicar, animar y desconectarse. */
-function connect({ code, id, me, person = () => null, onFriend, onGone = () => {}, onCheer, onNote = () => {}, onInvite = () => {}, onAnswer = () => {}, pendingNotes = () => [], onStatus, onError = () => {}, brokers = BROKERS }) {
+function connect({ code, id, me, person = () => null, onFriend, onGone = () => {}, onCheer, onNote = () => {}, onInvite = () => {}, onAnswer = () => {}, onVisit = () => {}, onGame = () => {}, pendingNotes = () => [], onStatus, onError = () => {}, brokers = BROKERS }) {
   const { key, room } = keys(code), base = `flufli/v1/${room}`, mine = `${base}/${id}/state`, cheerTo = `${base}/${id}/cheer`;
   const mqtt = require('mqtt');
   const heard = {};
-  let lastCheer = Date.now() - 5000, lastInvite = 0, lastAnswer = 0, timer = null, closed = false, asleep = false, nap = null;
+  let lastCheer = Date.now() - 5000, lastInvite = 0, lastAnswer = 0, lastGame = Date.now() - 5000, timer = null, closed = false, asleep = false, nap = null;
   const clients = brokers.map((url) => {
     const c = mqtt.connect(url, { reconnectPeriod: 8000, connectTimeout: 15000, queueQoSZero: false, clientId: 'flufli_' + crypto.randomBytes(8).toString('hex') });
-    c.on('connect', () => { c.subscribe([`${base}/+/state`, `${base}/+/cheer`, `${base}/+/note/+`, `${base}/+/invite`, `${base}/+/answer`], { qos: 1 }); status(); publish(); for (const n of pendingNotes()) sendNote(n, [c]); });
+    c.on('connect', () => { c.subscribe([`${base}/+/state`, `${base}/+/cheer`, `${base}/+/note/+`, `${base}/+/invite`, `${base}/+/answer`, `${base}/+/visit`, `${base}/+/game`], { qos: 1 }); status(); publish(); for (const n of pendingNotes()) sendNote(n, [c]); });
     c.on('close', status);
     c.on('error', onError); // reintenta solo
     c.on('message', (topic, buf) => {
@@ -137,6 +137,8 @@ function connect({ code, id, me, person = () => null, onFriend, onGone = () => {
         lastCheer = raw.ts;
         return onCheer();
       }
+      if (topic.endsWith('/visit')) return onVisit(raw);
+      if (topic.endsWith('/game')) { if (raw.ts > lastGame && now - raw.ts < 60000) { lastGame = raw.ts; onGame(raw); } return; }
       if (topic.endsWith('/invite')) { if (raw.ts > lastInvite) { lastInvite = raw.ts; onInvite(cleanInvite(raw, now)); } return; }
       if (topic.endsWith('/answer')) { if (raw.ts > lastAnswer && Number.isFinite(raw.to) && now - raw.ts < INVITE) { lastAnswer = raw.ts; onAnswer({ to: raw.to, own, yes: raw.yes === true, at: Math.min(raw.ts, now) }); } return; }
     });
@@ -146,7 +148,7 @@ function connect({ code, id, me, person = () => null, onFriend, onGone = () => {
   const noteTopic = (slot) => `${base}/${id}/note/${slot}`;
   // Se queda guardada (cifrada) en el servidor hasta que la otra app confirma que la tiene.
   function sendNote(n, to = clients) {
-    const t = noteTopic(n.slot), b = seal(key, t, { ts: n.ts, text: n.text, img: n.img, paper: n.paper, gift: n.gift, person: person() });
+    const t = noteTopic(n.slot), b = seal(key, t, { ts: n.ts, text: n.text, img: n.img, paper: n.paper, gift: n.gift, cards: n.cards, person: person() });
     for (const c of to) if (c.connected) c.publish(t, b, { qos: 1, retain: true });
   }
   const sendAll = (topic, data, opts) => { const b = data ? seal(key, topic, { ts: Date.now(), person: person(), ...data }) : ''; for (const c of clients) if (c.connected) c.publish(topic, b, opts); };
@@ -171,13 +173,15 @@ function connect({ code, id, me, person = () => null, onFriend, onGone = () => {
     publish, sleep, wake,
     invite: (data) => sendAll(`${base}/${id}/invite`, data, { qos: 1, retain: true }),
     answer: (data) => sendAll(`${base}/${id}/answer`, data, { qos: 1, retain: true }),
+    visit: (data) => sendAll(`${base}/${id}/visit`, data, { qos: 1, retain: true }), // espera a que la otra persona la vea
+    game: (data) => sendAll(`${base}/${id}/game`, data, { qos: 1 }),
     sendNote: (n) => sendNote(n),
     clearNote(slot) { for (const c of clients) if (c.connected) c.publish(noteTopic(slot), '', { qos: 1, retain: true }); },
     connected: () => clients.some((c) => c.connected),
     cheer: () => sendAll(cheerTo, { cheer: 1 }, { qos: 1 }),
     bye: () => sendAll(mine, { ...me(), phase: 'off' }, { qos: 1, retain: true }),
     stop(forget) {
-      if (forget) for (const c of clients) if (c.connected) for (const t of [mine, `${base}/${id}/invite`, `${base}/${id}/answer`, ...[0, 1, 2].map(noteTopic)]) c.publish(t, '', { retain: true }); // borra lo guardado en el servidor
+      if (forget) for (const c of clients) if (c.connected) for (const t of [mine, `${base}/${id}/invite`, `${base}/${id}/answer`, `${base}/${id}/visit`, ...[0, 1, 2].map(noteTopic)]) c.publish(t, '', { retain: true }); // borra lo guardado en el servidor
       closed = true;
       clearInterval(beat); clearTimeout(timer); clearTimeout(nap);
       for (const c of clients) c.end(!forget);

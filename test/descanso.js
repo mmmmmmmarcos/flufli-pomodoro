@@ -28,7 +28,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(await p.isDisabled('[data-act=snacks]'), true);
   await wait(1800); await p.click('[data-act=idea]'); await wait(100); await shot('5-idea'); await p.click('[data-act=did]'); await wait(300);
   await p.evaluate(() => { document.querySelector('#notice').textContent = ''; }); await wait(50);
-  await p.click('[data-act=ball]');
+  await p.click('[data-act=games]'); await p.click('[data-act=ball]');
   for (let i = 0; i < 7; i++) { await p.waitForFunction(() => document.querySelector('#ball').getBoundingClientRect().top > 170, null, { timeout: 5000 }); await p.evaluate(() => { const b = document.querySelector('#ball'), r = b.getBoundingClientRect(); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + 25 })); }); await wait(120); if (i === 5) await shot('6-pelota'); }
   assert.match(await p.textContent('#label'), /Toques: 7/);
   await p.waitForSelector('#ball', { state: 'hidden', timeout: 9000 }); await wait(300); await shot('7-record'); assert.equal(saved().ballBest, 7);

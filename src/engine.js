@@ -8,6 +8,8 @@ const notes = require('./notes');
 const gifts = require('./gifts');
 const study = require('./study');
 const tasks = require('./tasks');
+const cards = require('./cards');
+const fun = require('./fun');
 const backup = require('./backup');
 const codes = require('./codes');
 const { LEVEL } = require('./catalog');
@@ -27,10 +29,14 @@ const send = (to, ch, v) => emit(to, ch, v);
 const both = (ch, v) => { send(win, ch, v); send(pet, ch, v); };
 
 function publicState() {
-  const { petPos, carryMs, friend, deviceId, faceSmall, others, person, elsewhere, brought, weekly, planTold, ...s } = state;
+  const { petPos, carryMs, friend, deviceId, faceSmall, others, person, elsewhere, brought, weekly, planTold, moods, feats, visitIn, visitAt, visitSeen, ...s } = state;
   s.roomCode = s.room && together.showCode(s.room);
   s.myCode = s.room && person && together.showPersonal(s.room, person);
   s.twin = twins().length > 0;
+  s.rhythm = fun.rhythm(state);
+  s.reyesNow = fun.reyesNow(state, new Date());
+  s.cardsDue = cards.due(state, new Date()).length;
+  s.shortcutOk = host.shortcutOk ? host.shortcutOk() : true;
   s.prog = progress.summary(state);
   s.upcoming = study.upcoming(state, new Date()).map((e) => ({ ...e, says: study.countdown(e), goal: study.planOf(state, e, new Date()) }));
   s.setPrices = Object.fromEntries(core.SETS.map((x) => [x.id, core.setPrice(state, x)]));
@@ -56,6 +62,7 @@ function notify(list) {
 }
 /* ---------- Asignaturas y exámenes ---------- */
 async function studyAction(what, arg) {
+  if (what === 'quiz') return cards.pick(state, new Date(), { subjectId: state.subjectId, ...arg }).map((c) => ({ id: c.id, q: c.q, a: c.a, subject: (study.subject(state, c.s) || {}).name || null }));
   if (what === 'readIcs') return study.readIcs(arg);
   if (what === 'fetchIcs') {
     const url = study.icsUrl(arg);
@@ -73,6 +80,10 @@ async function studyAction(what, arg) {
   if (what === 'removeExam') study.removeExam(state, arg);
   if (what === 'planExam') out = study.planExam(state, arg.id, arg.min);
   if (what === 'examSubject') study.examSubject(state, arg.id, arg.subject);
+  if (what === 'addCard') out = cards.add(state, arg);
+  if (what === 'addCards') out = cards.addMany(state, arg.text, arg.subjectId);
+  if (what === 'removeCard') cards.remove(state, arg);
+  if (what === 'gradeCard') out = cards.grade(state, arg.id, !!arg.ok, new Date());
   if (what === 'import') out = Array.isArray(arg) ? arg.slice(0, 200).filter((e) => study.addExam(state, e)).length : 0;
   if (what === 'addTask') out = tasks.add(state, arg);
   if (what === 'toggleTask') out = tasks.toggle(state, arg, study.dayKey(new Date()));
@@ -120,6 +131,7 @@ function pushSession() {
     if (link) link.publish();
     pushNotes();
     if (session && session.phase === 'rest' && !session.paused && session.toldNotes !== session.done) { session.toldNotes = session.done; tellNote(); }
+    tellVisit();
   }
 }
 
@@ -186,12 +198,70 @@ function tellHearts() {
   notify([`A ${state.friend ? state.friend.name : 'tu compañía'} le ha encantado ${n.length === 1 ? 'tu nota' : 'lo que le has escrito'}`]);
 }
 const tellNote = () => { const n = box.in.filter((x) => !x.read); if (n.length && canOpenNotes()) notify([n.length === 1 ? `${n[0].from} te ha dejado ${n[0].gift ? 'un regalo' : 'una nota'}` : `Tienes ${n.length} notas sin abrir`]); };
+/* Visitas: la mascota de la otra persona pasa a saludar y deja un detalle. Nunca mientras estudias: espera al descanso. */
+function tellVisit() {
+  const v = state.visitIn, f = state.friend;
+  if (!v || !f || (session ? session.phase !== 'rest' : !winReady)) return;
+  state.visitIn = null;
+  state.souvenirs[v.gift] = (state.souvenirs[v.gift] || 0) + 1;
+  const news = bond.grow(state, fun.VISIT_BOND);
+  lastCoins = state.coins;
+  both('visit', { gift: v.gift, name: f.name, face: f.face, worn: f.worn });
+  notify([`${f.name} ha venido a verte y te ha dejado ${fun.SOUVENIRS[v.gift]}`]);
+  changed();
+  notify(news);
+}
+const canVisit = () => !!link && link.connected() && !!state.friend && state.friend.level >= 9 && Date.now() - state.visitAt >= fun.VISIT_EVERY;
+function visitFriend() {
+  if (!link || !state.friend || !link.connected()) return { ok: false, why: 'net' };
+  if (!canVisit()) return { ok: false, why: state.friend.level < 9 ? 'old' : 'wait' };
+  const gift = fun.souvenir();
+  state.visitAt = Date.now();
+  link.visit({ ts: state.visitAt, gift });
+  store.save();
+  pushFriend(true);
+  return { ok: true, gift, name: fun.SOUVENIRS[gift] };
+}
+/* Piedra, papel o tijera. Contra la otra persona, cada app espera a tener las dos manos antes de enseñar nada. */
+const DUEL = 45000, resting = () => !!session && session.phase === 'rest' && !session.paused;
+let mineHand = null, theirHand = null;
+const canDuel = () => { const f = resting() && link && link.connected() ? friendNow() : null; return !!f && f.online && !f.guess && !f.paused && f.phase === 'rest' && f.level >= 9; };
+function scored(res) {
+  fun.played(state, res);
+  const r = bond.interact(state, session, 'ppt');
+  lastCoins = state.coins;
+  changed();
+  pushSession();
+  if (r.news) notify(r.news);
+}
+function settleDuel() {
+  const now = Date.now(), ok = (h) => h && now - h.at < DUEL;
+  if (!ok(mineHand) || !ok(theirHand) || !resting()) return;
+  const mine = mineHand.hand, theirs = theirHand.hand, res = fun.beats(mine, theirs);
+  mineHand = theirHand = null;
+  state.duel[res > 0 ? 'win' : res < 0 ? 'lose' : 'draw']++;
+  scored(res);
+  send(pet, 'duel', { mine, theirs, res, win: state.duel.win, lose: state.duel.lose });
+}
+function ppt(hand, rival) {
+  if (!resting() || !fun.HANDS.includes(hand)) return null;
+  if (rival) {
+    if (!canDuel()) return null;
+    mineHand = { hand, at: Date.now() };
+    link.game({ hand });
+    settleDuel();
+    return { wait: true };
+  }
+  const theirs = fun.HANDS[Math.floor(Math.random() * 3)], res = fun.beats(hand, theirs);
+  scored(res);
+  return { mine: hand, theirs, res };
+}
 let shownFriend = '', beside = false, inviteIn = null;
 /** La invitación que hemos mandado y sigue en pie. */
 const inviteOut = () => (state.invite && state.invite.until > Date.now() ? state.invite : null);
 function pushFriend(force) {
   if (state.room) gather(); // el aparato que se ve puede cambiar con el tiempo
-  const v = state.room ? { linked: true, connected: !!link && link.connected(), friend: state.friend && { ...friendNow(), canJoin: canJoin(), canSync: canSync() }, invited: inviteIn && !session && inviteIn.until > Date.now() ? { ts: inviteIn.ts, program: inviteIn.program } : null, waiting: !!inviteOut() } : { linked: false };
+  const v = state.room ? { linked: true, connected: !!link && link.connected(), friend: state.friend && { ...friendNow(), canJoin: canJoin(), canSync: canSync(), canVisit: canVisit(), canDuel: canDuel() }, invited: inviteIn && !session && inviteIn.until > Date.now() ? { ts: inviteIn.ts, program: inviteIn.program } : null, waiting: !!inviteOut() } : { linked: false };
   const k = JSON.stringify(v);
   if (!force && k === shownFriend) return;
   shownFriend = k;
@@ -248,6 +318,20 @@ function openRoom() {
       link.publish(); // confirma que ha llegado
       pushNotes();
       tellNote();
+    },
+    onVisit(raw) {
+      const v = fun.cleanVisit(raw);
+      if (!v || v.ts <= state.visitSeen) return;
+      state.visitSeen = v.ts;
+      state.visitIn = v;
+      store.save();
+      tellVisit();
+    },
+    onGame(raw) {
+      if (!fun.HANDS.includes(raw.hand) || !resting()) return;
+      theirHand = { hand: raw.hand, at: Date.now() };
+      if (!mineHand || Date.now() - mineHand.at >= DUEL) { mineHand = null; send(pet, 'duel', { asked: true }); }
+      settleDuel();
     },
     onInvite(i) {
       if (!i) return;
@@ -342,9 +426,12 @@ function begin(next, late = 0) {
   tellExam();
   host.hideWindow();
 }
+let lastRun = null; // la última sesión, hasta que digas qué tal ha ido
 function finish() {
   if (!session) return;
   const summary = session.view();
+  lastRun = summary.minutes >= 5 ? { at: Date.now() - summary.minutes * 30000, min: summary.minutes, subjectId: state.subjectId } : null;
+  summary.rate = !!lastRun;
   session = null;
   host.closePet();
   changed();
@@ -352,6 +439,7 @@ function finish() {
   host.showWindow();
   send(win, 'summary', summary);
   recap();
+  tellVisit();
 }
 function clickPet(at = Date.now()) {
   if (!session) return;
@@ -511,12 +599,17 @@ function daily() {
   recap();
 }
 
+/** El atajo de teclado: pausa, sigue, o pasa al siguiente bloque si ha sonado el timbre. */
+function hotkey() {
+  if (!session) return;
+  if (session.waiting) clickPet(); else togglePause();
+}
 const calls = {
   init(who) {
-    if (who === win) { winReady = true; setTimeout(recap, 1200); }
+    if (who === win) { winReady = true; setTimeout(() => { recap(); tellVisit(); }, 1200); }
     return {
       friend: JSON.parse(shownFriend || '{"linked":false}'), notices: who === win ? pending.splice(0) : [],
-      notes: notesView(), replies: notes.REPLIES, snacks: bond.SNACKS, ideas: bond.IDEAS,
+      notes: notesView(), replies: notes.REPLIES, souvenirs: fun.SOUVENIRS, shortcuts: core.SHORTCUTS, snacks: bond.SNACKS, ideas: bond.IDEAS,
       colors: study.COLORS, maxDecor: core.MAX_DECOR, scale: host.scale(), mobile: !!host.mobile,
       state: publicState(), session: session ? session.view() : null,
       items: core.ITEMS, sets: core.SETS, bells: core.BELLS,
@@ -526,6 +619,7 @@ const calls = {
   set(patch) {
     const size = state.petSize;
     core.applySettings(state, patch);
+    if (patch && 'shortcut' in patch && host.shortcut) host.shortcut();
     if (size !== state.petSize) host.placePet(true);
     changed();
     pushFriend();
@@ -579,6 +673,11 @@ const calls = {
     if (!n.read) {
       n.read = true;
       if (n.gift) { const extra = gifts.accept(state, n.gift); lastCoins = state.coins; changed(); if (extra) notify([`Ya tenías parte del regalo: +${extra} monedas`]); }
+      if (n.cards) {
+        const x = n.cards.subject ? study.addSubject(state, n.cards.subject) : null, got = n.cards.list.filter((c) => cards.add(state, { ...c, subjectId: x && x.id })).length;
+        changed();
+        notify([got ? `${got === 1 ? 'Una pregunta más' : `${got} preguntas más`} para repasar` : 'Ya tenías esas preguntas']);
+      }
       store.saveNotes(box); if (link) link.publish(); pushNotes();
     }
     return withGift(n);
@@ -592,6 +691,16 @@ const calls = {
     pushNotes();
     return true;
   },
+  /** Manda las preguntas de una asignatura dentro de una nota. */
+  sendCards(sid) {
+    const list = cards.of(state, sid || null).slice(-cards.SEND), x = study.subject(state, sid);
+    if (!list.length || !state.friend) return 'no';
+    if (state.friend.level < 9) return 'old';
+    return calls.sendNote({ text: `Te mando ${list.length === 1 ? 'una pregunta' : `${list.length} preguntas`}${x ? ` de ${x.name}` : ''} para repasar`, paper: 2, cards: { subject: x ? x.name : '', list } });
+  },
+  visitFriend, ppt,
+  rate(v) { const ok = fun.rate(state, lastRun, v); lastRun = null; if (ok) changed(); return ok; },
+  openReyes() { const r = fun.openReyes(state, new Date()); if (r) { lastCoins = state.coins; changed(); } return r; },
   wearGift(ts) { const n = box.in.find((x) => x.ts === ts && x.read && x.gift); if (n) { gifts.wear(state, n.gift); changed(); } },
   study: studyAction,
   redeem(code) { const r = codes.redeem(state, code); if (r && r.items) changed(); return r && r.items ? { id: r.id, name: r.name } : r; },
@@ -619,7 +728,7 @@ function start() {
   awake(true);
 }
 return {
-  calls, start, menu, changed, finish, togglePause, pack, restore, replay, live, resume, petFriend, state,
+  calls, start, hotkey, menu, changed, finish, togglePause, pack, restore, replay, live, resume, petFriend, state,
   get session() { return session; }, get dark() { return dark; },
   windowClosed() { winReady = false; }, bye() { if (link) link.bye(); }, awake, inviting: () => !!inviteOut(),
   reconnect() { if (link) link.wake(); }, disconnect(after) { if (link) link.sleep(after); },

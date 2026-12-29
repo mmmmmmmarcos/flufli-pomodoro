@@ -2,12 +2,17 @@ const $ = (id) => document.getElementById(id);
 const esc = clean;
 let data, state, link = { linked: false }, mail = { in: [], out: [], canOpen: true }, update = null, session = null, tab = 'programas', trying = null, month = new Date(), drawn;
 const TABS = { programas: 'Programas', calendario: 'Calendario', tienda: 'Tienda', logros: 'Logros', juntos: 'Juntos', ajustes: 'Ajustes' };
-const KINDS = { sets: 'Conjuntos', bg: 'Fondos', look: 'Caras', fur: 'Pelo', head: 'Cabeza', eyes: 'Gafas', neck: 'Cuello', back: 'Espalda', mueble: 'Muebles' };
+const KINDS = { sets: 'Conjuntos', bg: 'Fondos', look: 'Caras', fur: 'Pelo', head: 'Cabeza', eyes: 'Gafas', neck: 'Cuello', back: 'Espalda', mini: 'Compañeros', mueble: 'Muebles' };
 let hearing = false, kind = 'sets', cal = 'mes', picked = null, found = [];
 /** Color fijo de cada asignatura, por orden de creación. A partir de la novena no hay color propio. */
 const tone = (x) => { const i = state.subjects.indexOf(x); return i < 8 ? `var(--s${i})` : 'var(--s-other)'; };
 let weekBack = 0;
-const CALS = { mes: 'Mes', semana: 'Semana', examenes: 'Exámenes', asignaturas: 'Asignaturas' };
+const CALS = { mes: 'Mes', semana: 'Semana', examenes: 'Exámenes', asignaturas: 'Asignaturas', repaso: 'Repaso', ritmo: 'Mi ritmo' };
+let held = false; // el ratón o el dedo están pulsando
+let bulk = false; // si «Pegar muchas a la vez» está abierto
+let deck = null; // asignatura elegida en Repaso (null: sin asignatura)
+const RATES = [[4, 'Genial', 'estrellas'], [3, 'Bien', 'sonrisa'], [2, 'Regular', 'clasica'], [1, 'Difícil', 'somnolienta']];
+const rateFace = (v) => drawItem({ slot: 'look', id: (RATES.find(([n]) => n === Math.max(1, Math.round(v))) || RATES[2])[2] }, null);
 const itemById = (id) => data.items.find((i) => i.id === id);
 const owns = (id) => (id === 'foto' ? !!state.face : itemById(id).price === 0 || state.owned.includes(id));
 const outfit = (set) => Object.fromEntries(set.items.map((id) => [itemById(id).slot, id]));
@@ -61,8 +66,9 @@ function room() {
 
   let status, actions;
   if (trying) {
-    if (trying.prize) {
-      status = `Se consigue con el logro «${g.achievements.find((a) => a.id === trying.prize).name}»`;
+    if (trying.prize || trying.event) {
+      const a = g.achievements.find((x) => x.id === trying.prize);
+      status = trying.event ? `${trying.event}: llega el 6 de enero` : a.name ? `Se consigue con el logro «${a.name}»` : 'Se consigue con un logro secreto';
       actions = '<button class="plain" data-do="untry">Quitar</button>';
     } else {
     const price = trying.items ? state.setPrices[trying.id] : trying.price, lack = price - state.coins;
@@ -143,6 +149,74 @@ function recap(r) {
   if (r.weak) lines.push(r.weak.min ? `La que menos tocaste: ${r.weak.name}, ${hours(r.weak.min * 60000)}` : `A ${r.weak.name} no le dedicaste tiempo`);
   $('rcList').innerHTML = lines.map((t) => `<li>${esc(t)}</li>`).join('');
   $('recap').showModal();
+}
+document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('bulk')) bulk = e.target.open; }, true);
+$('panel').addEventListener('click', (e) => { const d = e.target.closest('.bulk > summary'); if (d) bulk = !d.parentElement.open; });
+/* Repaso en la ventana: hasta diez seguidas. */
+let quiz = null;
+async function startQuiz() {
+  const list = await flufli.study('quiz', { n: state.cardsDue ? Math.min(10, state.cardsDue) : 10, subjectId: deck });
+  if (!list.length) return;
+  quiz = { list, i: 0, right: 0 };
+  askQuiz(false);
+  $('quiz').showModal();
+}
+function askQuiz(shown) {
+  const c = quiz.list[quiz.i], end = !c;
+  $('qzTitle').textContent = end ? `${quiz.right} de ${quiz.list.length}` : `Pregunta ${quiz.i + 1} de ${quiz.list.length}`;
+  $('qzSubject').textContent = end ? '' : c.subject || '';
+  $('qzQ').textContent = end ? (quiz.right === quiz.list.length ? '¡Te las sabes todas!' : 'Las que has fallado volverán a salir hoy.') : c.q;
+  $('qzA').textContent = shown ? c.a : '';
+  $('qzA').hidden = !shown;
+  $('qzShow').hidden = shown || end; $('qzGood').hidden = $('qzBad').hidden = !shown;
+  $('qzNo').hidden = shown;
+  $('qzNo').textContent = end ? 'Cerrar' : 'Dejarlo';
+  (end ? $('qzNo') : shown ? $('qzGood') : $('qzShow')).focus();
+}
+function gradeQuiz(ok) { const c = quiz.list[quiz.i++]; quiz.right += ok; flufli.study('gradeCard', { id: c.id, ok }); askQuiz(false); }
+$('qzShow').onclick = () => askQuiz(true);
+$('qzGood').onclick = () => gradeQuiz(true);
+$('qzBad').onclick = () => gradeQuiz(false);
+$('qzNo').onclick = () => $('quiz').close();
+/* Qué tal ha ido la sesión. No tapa nada y se puede ignorar. */
+$('rateFaces').innerHTML = RATES.map(([v, t, look]) => `<button data-v="${v}">${drawItem({ slot: 'look', id: look }, null)}${t}</button>`).join('');
+$('rateFaces').onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; $('rate').hidden = true; if (await flufli.rate(Number(b.dataset.v))) toast('Apuntado. Lo verás en Calendario, en Mi ritmo.'); };
+$('rateNo').onclick = () => { $('rate').hidden = true; };
+/* La mañana de Reyes. */
+let reyesAsked = false;
+function reyes() {
+  if (!state.reyesNow || session || reyesAsked || document.querySelector('dialog[open]')) return;
+  reyesAsked = true;
+  $('ryTitle').textContent = 'Han pasado los Reyes';
+  $('ryText').textContent = `Han dejado un paquete para ${state.name}.`;
+  $('ryBox').innerHTML = PRESENT;
+  $('ryNo').textContent = 'Luego'; $('ryOpen').textContent = 'Abrir';
+  $('reyes').dataset.open = '';
+  $('reyes').showModal();
+}
+$('ryNo').onclick = () => $('reyes').close();
+$('ryOpen').onclick = async () => {
+  if ($('reyes').dataset.open) { for (const id of ['roscon', 'camellito']) if (state.worn[itemById(id).slot] !== id) flufli.wear(id); return $('reyes').close(); }
+  const r = await flufli.openReyes();
+  if (!r) return $('reyes').close();
+  $('reyes').dataset.open = '1';
+  $('ryTitle').textContent = '¡Felices Reyes!';
+  $('ryText').textContent = r.items.length ? `Una corona de roscón, un camellito que te acompaña y ${r.coins} monedas.` : `${r.coins} monedas para ${state.name}.`;
+  $('ryBox').innerHTML = drawFlufli({ face: state.face, worn: { ...state.worn, head: 'roscon', mini: 'camellito' }, mood: 'happy', uid: 'reyes' });
+  $('ryNo').textContent = 'Cerrar'; $('ryOpen').textContent = 'Ponérselo';
+};
+/* La otra mascota viene a la habitación un ratito. */
+let guestTimer;
+function guest(v) {
+  const g = $('guest'), a = $('flufli').getBoundingClientRect(), b = $('room').getBoundingClientRect(), w = a.width * 0.62;
+  if (!a.width) return;
+  g.style.cssText = `width:${w}px;left:${Math.min(b.width - w - 4, a.right - b.left - w * 0.22)}px;bottom:${b.bottom - a.bottom - 2}px`;
+  g.innerHTML = `<div class="bubble">${SOUVENIR_ART[v.gift]}</div>${drawFlufli({ face: v.face, worn: v.worn, mood: 'happy', uid: 'invitada' })}`;
+  g.className = '';
+  void g.offsetWidth;
+  g.className = 'on';
+  clearTimeout(guestTimer);
+  guestTimer = setTimeout(() => { g.className = ''; g.innerHTML = ''; }, 12000);
 }
 $('vsOk').onclick = () => $('visit').close();
 $('actions').addEventListener('click', async (e) => {
@@ -241,6 +315,26 @@ const views = {
       <form id="subjForm"><label class="f">Nueva asignatura<input type="text" name="name" maxlength="28" placeholder="Redes" required></label><button class="plain">Añadir</button></form>
       ${list.length ? '<p class="hint">Si quitas una asignatura, sus horas siguen contando en el total.</p>' : ''}`;
   },
+  cal_repaso() {
+    const list = state.subjects.filter((x) => !x.hidden || state.cards.some((c) => c.s === x.id)), has = (id) => state.cards.filter((c) => c.s === id);
+    if (deck && !list.some((x) => x.id === deck)) deck = null;
+    const mine = has(deck).slice().reverse(), n = state.cardsDue, f = link.friend, x = list.find((y) => y.id === deck);
+    return `<div class="review">${CARD}<div><strong>${!state.cards.length ? 'Aún no hay preguntas' : n ? `Hoy ${n === 1 ? 'toca 1 pregunta' : `tocan ${n} preguntas`}` : 'Por hoy, repaso hecho'}</strong><small>${state.cards.length ? `En los descansos, ${esc(state.name)} te puede hacer tres. Las que fallas vuelven ese día y las que sabes, cada vez más tarde.` : `Escribe las que quieras aprenderte y ${esc(state.name)} te las preguntará en los descansos, si te apetece.`}</small></div>${state.cards.length ? '<button class="go" data-quiz>Repasar</button>' : ''}</div>
+      <div class="subjects" role="group" aria-label="Asignatura de las preguntas"><button data-deck="" aria-pressed="${!deck}">Sin asignatura${has(null).length ? ` (${has(null).length})` : ''}</button>${list.map((y) => `<button data-deck="${y.id}" aria-pressed="${deck === y.id}" style="--c:${tone(y)}"><i></i>${esc(y.name)}${has(y.id).length ? ` (${has(y.id).length})` : ''}</button>`).join('')}</div>
+      <form id="cardForm"><label class="f">Pregunta<input type="text" name="q" maxlength="160" placeholder="¿Qué hace el protocolo TCP?" autocomplete="off" required></label><label class="f">Respuesta<input type="text" name="a" maxlength="160" autocomplete="off" required></label><button class="plain">Guardar</button></form>
+      <details class="bulk"${bulk ? ' open' : ''}><summary>Pegar muchas a la vez</summary><form id="bulkForm"><textarea name="text" rows="5" placeholder="Capital de Francia = París&#10;2 + 2 = 4" aria-label="Preguntas, una por línea" required></textarea><p class="hint">Una por línea, con un signo igual entre la pregunta y la respuesta. También vale copiar dos columnas de una hoja de cálculo.</p><button class="plain">Añadir todas</button></form></details>
+      ${mine.length ? `<div class="deckhead"><h2>${x ? esc(x.name) : 'Sin asignatura'}</h2>${f ? `<button class="plain" data-sendcards${f.level >= 9 ? '' : ' disabled'}>Mandar a ${esc(f.name)}</button>` : ''}</div>${f && f.level < 9 ? `<p class="hint">Para recibirlas, ${esc(f.name)} tiene que actualizar su Flufli.</p>` : ''}
+        ${mine.slice(0, 150).map((c) => `<div class="qrow"><div><strong>${esc(c.q)}</strong><small>${esc(c.a)}</small></div><span class="lvl" role="img" aria-label="La sabes ${c.box} de 4">${[1, 2, 3, 4].map((i) => `<i${c.box >= i ? ' class="on"' : ''}></i>`).join('')}</span><button class="x" data-delcard="${c.id}" aria-label="Borrar ${esc(c.q)}">Borrar</button></div>`).join('')}` : ''}`;
+  },
+  cal_ritmo() {
+    const r = state.rhythm;
+    if (!r.n) return `<h2>A qué horas te va mejor</h2><p class="hint">Al acabar una sesión de 5 minutos o más, ${esc(state.name)} te pregunta qué tal ha ido. Con unas cuantas respuestas, aquí verás a qué horas y con qué asignaturas te concentras mejor.</p>`;
+    const row = (name, x, c) => `<div class="mood${x.n ? '' : ' none'}"><span>${name}</span><div class="track"><b style="width:${(x.avg / 4) * 100}%${c ? `;background:${c}` : ''}"></b></div>${x.n ? rateFace(x.avg) : '<i></i>'}<small>${x.n ? plural(x.n, 'vez', 'veces') : 'Sin datos'}</small></div>`;
+    const hoursOf = { 'Primera hora': '5 a 9', Mañana: '9 a 13', Mediodía: '13 a 16', Tarde: '16 a 20', Noche: '20 a 5' };
+    return `<h2>${r.best ? `Te va mejor ${{ 'Primera hora': 'a primera hora', Mediodía: 'al mediodía' }[r.best] || `por la ${r.best.toLowerCase()}`}` : 'A qué horas te va mejor'}</h2><p class="hint">${r.best ? 'Si puedes, deja lo más difícil para esas horas.' : 'Con unas cuantas sesiones más, a distintas horas, te diré cuál es tu mejor momento.'} ${plural(r.n, 'sesión valorada', 'sesiones valoradas')}.</p>
+      ${r.bands.map((b) => row(`${b.name}<em>${hoursOf[b.name]} h</em>`, b)).join('')}
+      ${r.subjects.length ? `<h2>Por asignaturas</h2>${r.subjects.map((b) => { const x = state.subjects.find((y) => y.id === b.id); return row(esc(x.name), b, tone(x)); }).join('')}` : ''}`;
+  },
   cal_mes() {
     const now = new Date(), H = state.history, y = month.getFullYear(), m = month.getMonth();
     const sum = (from, days) => Array.from({ length: days }, (_, i) => H[key(new Date(from.getFullYear(), from.getMonth(), from.getDate() + i))] || 0).reduce((a, b) => a + b, 0);
@@ -276,10 +370,10 @@ const views = {
       }).join('')}</div>
       <h2>¿Tienes un código?</h2>
       <form id="codeForm"><input type="text" name="code" placeholder="Escríbelo aquí" aria-label="Código de regalo" autocomplete="off" spellcheck="false" required><button class="plain">Canjear</button></form>`;
-    const tip = { bg: `El fondo se ve en esta ventana. Mientras estudias, ${esc(state.name)} sale sin fondo.`, mueble: `Arrástralos por la habitación para colocarlos. Caben ${data.maxDecor}; haz clic aquí en uno para recogerlo.`, look: 'Las gafas y los gorros se pueden combinar con cualquier cara, también con tu foto.' }[kind];
+    const tip = { bg: `El fondo se ve en esta ventana. Mientras estudias, ${esc(state.name)} sale sin fondo.`, mueble: `Arrástralos por la habitación para colocarlos. Caben ${data.maxDecor}; haz clic aquí en uno para recogerlo.`, look: 'Las gafas y los gorros se pueden combinar con cualquier cara, también con tu foto.', mini: `Una mascota pequeña que acompaña a ${esc(state.name)} a todas partes, también mientras estudias.` }[kind];
     return chips + (tip ? `<p class="hint">${tip}</p>` : '') + `<div class="shop">${data.items.filter((i) => i.slot === kind).map((i) => {
       const worn = kind === 'mueble' ? state.decor.some((d) => d.id === i.id) : state.worn[kind] === i.id;
-      const small = worn ? (kind === 'mueble' ? 'Colocado' : 'Puesto') : i.prize && !owns(i.id) ? 'Premio de logro' : i.id === 'foto' && !state.face ? 'Elegir foto' : i.price === 0 ? 'Gratis' : owns(i.id) ? 'Poner' : coin(i.price);
+      const small = worn ? (kind === 'mueble' ? 'Colocado' : 'Puesto') : i.prize && !owns(i.id) ? 'Premio de logro' : i.event && !owns(i.id) ? i.event : i.id === 'foto' && !state.face ? 'Elegir foto' : i.price === 0 ? 'Gratis' : owns(i.id) ? 'Poner' : coin(i.price);
       return `<button class="item k-${kind}${worn ? ' worn' : ''}${trying && trying.id === i.id ? ' trying' : ''}" data-item="${i.id}" aria-pressed="${worn}">${drawItem(i, state.face)}<span>${i.name}</span><small>${small}</small></button>`;
     }).join('')}</div>`;
   },
@@ -288,7 +382,8 @@ const views = {
     const b = state.prog.bond;
     return `<div class="bond"><svg viewBox="-24 -20 48 40" aria-hidden="true">${heart('#f0567a')}</svg><div><strong>Amistad con ${esc(state.name)}: nivel ${b.level}</strong>
         <div class="track"><b style="width:${b.max ? 100 : (b.points / b.next) * 100}%"></b></div><small>${b.max ? 'Has llegado al máximo.' : `${b.points} de ${b.next} para el nivel ${b.level + 1}.`} En los descansos puedes acariciarle, darle de comer y jugar con la pelota.${b.ballBest ? ` Récord: ${plural(b.ballBest, 'toque', 'toques')}.` : ''}</small></div></div>
-      <h2>${got} de ${list.length} conseguidos</h2><p class="hint">Algunos dan monedas y otros, cosas que no se venden en la tienda.</p>` + list.map((a) => {
+      <h2>${got} de ${list.length} conseguidos</h2><p class="hint">Algunos dan monedas y otros, cosas que no se venden en la tienda. Los secretos no dicen qué hay que hacer.</p>` + list.map((a) => {
+      if (a.secret && !a.date) return '<div class="ach secret"><div class="prize"><span>?</span></div><div><strong>Logro secreto</strong><p>Lo descubrirás cuando lo consigas</p></div><span class="won"></span></div>';
       const it = a.item && itemById(a.item), pct = (a.now / a.goal) * 100, big = a.unit === 'min';
       const n = (x) => (big ? hours(x * 60000) : x);
       return `<div class="ach${a.date ? ' got' : ''}"><div class="prize">${it ? drawItem(it, null) : `<span class="coin big">${a.coins}</span>`}</div>
@@ -322,11 +417,12 @@ const views = {
     const says = link.waiting ? 'esperando a que acepte. Empezaréis a la vez' : !f.online ? `Última vez ${seen()}` : f.paused ? 'En pausa' : { study: `Estudiando, quedan ${ends(f)}`, rest: `Descansando, quedan ${ends(f)}`, studyDone: 'A punto de descansar', restDone: 'A punto de volver', finished: 'Ha terminado un programa', idle: 'Tiene la app abierta' }[f.phase];
     return `<div class="duo">${drawScene(state.worn.bg, true)}<figure>${drawFlufli({ face: state.face, worn: state.worn, uid: 'yo' })}<figcaption>${esc(state.name)}</figcaption></figure><figure class="${f.online ? '' : 'away'}">${drawFlufli({ face: f.face, worn: f.worn, mood, uid: 'el' })}<figcaption>${name}</figcaption></figure></div>
       <p class="says">${name}: ${says}</p>${net}
-      <div class="row">${ask}${f.canJoin ? `<button class="go" data-room="with">Unirme a su bloque</button>` : ''}${session && f.canSync ? '<button class="go" data-room="sync">Sincronizar los tiempos</button>' : ''}<button class="plain" data-room="cheer"${f.online && link.connected ? '' : ' disabled'}>Mandar ánimos</button><button class="plain" data-room="note"${f.notes ? '' : ' disabled'}>Escribir una nota</button>${f.level >= 7 ? '<button class="plain" data-room="visit">Visitar su habitación</button>' : ''}</div>
+      <div class="row">${ask}${f.canJoin ? `<button class="go" data-room="with">Unirme a su bloque</button>` : ''}${session && f.canSync ? '<button class="go" data-room="sync">Sincronizar los tiempos</button>' : ''}<button class="plain" data-room="cheer"${f.online && link.connected ? '' : ' disabled'}>Mandar ánimos</button><button class="plain" data-room="note"${f.notes ? '' : ' disabled'}>Escribir una nota</button>${f.level >= 7 ? '<button class="plain" data-room="visit">Ver su habitación</button>' : ''}${f.level >= 9 ? `<button class="plain" data-room="drop"${f.canVisit ? '' : ' disabled'}>Ir de visita</button>` : ''}</div>
       ${session && f.canSync ? `<p class="hint">Vais descuadrados. Al sincronizar, tú pasas al bloque y a la cuenta atrás de ${name}. No pierdes minutos ni monedas.</p>` : ''}
       ${f.invites || session || busy ? '' : `<p class="hint">Para empezar a la vez, ${name} tiene que actualizar su Flufli.</p>`}
       ${f.notes ? '' : `<p class="hint">Para mandar notas, ${name} tiene que actualizar su Flufli.</p>`}
       ${notesPanel(name)}
+      ${f.level >= 9 ? shelf(name) : ''}
       ${g.challenge ? challengeCard(g.challenge, name) : ''}
       <h2>Meta de esta semana</h2>
       <div class="joint"><b style="width:${pc(g.week)}%"></b><b class="you" style="width:${Math.min(100 - pc(g.week), pc(theirs))}%"></b></div>
@@ -345,6 +441,8 @@ const views = {
       ${data.mobile ? '' : `<div class="set"><span>Tamaño</span><div class="row size"><input type="range" id="petSize" min="0.4" max="2.5" step="0.05" value="${state.petSize}" aria-label="Tamaño de la mascota flotante"><output>${Math.round(state.petSize * 100)} %</output><button class="plain" data-set="petSize" data-v="1"${state.petSize === 1 ? ' disabled' : ''}>Normal</button></div><p class="hint">También puedes tirar de la esquina que sale al pasar el ratón por la mascota flotante, o usar Ctrl y la rueda encima de ella.</p></div>`}
       <div class="set"><span>Mientras estudias</span><div class="row">${toggle('lively', state.lively, 'Que haga algún gesto de vez en cuando')}</div><p class="hint">Lee, mira alrededor o se estira cada pocos minutos, sin ruido. Si lo quitas, solo se mueve cuando le tocas.</p></div>
       ${data.mobile ? '' : `<div class="set"><span>Posición</span><div class="row"><button class="plain" data-reset>Volver a la esquina</button></div><p class="hint">Se queda donde la sueltes. Por defecto, abajo a la izquierda.</p></div>`}
+      ${data.mobile ? '' : `<h2>Atajo de teclado</h2>
+      <div class="set"><span>Pausar o seguir</span><div class="row"><select data-shortcut aria-label="Atajo de teclado">${data.shortcuts.map((k) => `<option value="${k}"${state.shortcut === k ? ' selected' : ''}>${k ? k.replace('Control', 'Ctrl').replaceAll('+', ' + ') : 'Ninguno'}</option>`).join('')}</select></div><p class="hint${state.shortcutOk ? '' : ' warn'}">${state.shortcutOk ? 'Funciona desde cualquier programa mientras hay una sesión en marcha. Si ha sonado el timbre, pasa al siguiente bloque.' : 'Otro programa ya usa esas teclas. Elige otras.'}</p></div>`}
       <h2>Timbre</h2>
       <div class="set"><span>Al acabar el estudio</span>${bell('bellStudy')}</div>
       <div class="set"><span>Al acabar el descanso</span>${bell('bellRest')}</div>
@@ -385,6 +483,12 @@ function challengeCard(c, name) {
     : `<div class="who2"><span>Juntos</span>${bar(c.total)}<b>${n(c.total)}</b></div>`;
   return `<h2>Reto de la semana</h2><div class="challenge${c.done ? ' won' : ''}"><strong>${c.text}</strong><p class="hint">${c.hint}</p>${rows}
     <p>${c.done ? `¡Conseguido! ${c.coins} monedas para cada uno.` : c.ready ? `${c.coins} monedas para cada uno. ${c.left === 1 ? 'Acaba hoy.' : `Quedan ${c.left} días.`}` : `Para jugarlo, ${name} tiene que actualizar su Flufli.`}</p></div>`;
+}
+/** Los detalles que ha ido dejando la otra mascota. */
+function shelf(name) {
+  const all = Object.keys(data.souvenirs), got = all.filter((k) => state.souvenirs[k]).length;
+  return `<h2>Detalles de sus visitas</h2><div class="shelf">${all.map((k) => { const n = state.souvenirs[k] || 0; return `<div class="${n ? '' : 'no'}" title="${n ? data.souvenirs[k] : 'Todavía no lo tienes'}">${SOUVENIR_ART[k]}${n > 1 ? `<b>${n}</b>` : ''}</div>`; }).join('')}</div>
+    <p class="hint">${got ? `Tienes ${got} de ${all.length}.` : `Cuando la mascota de ${name} venga a verte, te dejará uno.`} Puedes ir de visita cada 20 minutos. Si está estudiando, te verá en su descanso.</p>`;
 }
 function dayDetail(k) {
   const ms = state.history[k] || 0, per = state.subjects.map((x) => [x, (state.bySubject[x.id] || {})[k] || 0]).filter(([, v]) => v >= 60000).sort((a, b) => b[1] - a[1]);
@@ -465,10 +569,10 @@ function render(force) {
   $('tabs').innerHTML = Object.entries(TABS).map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${t}${k === 'juntos' && mail.in.some((n) => !n.read) ? '<i class="new" title="Tienes una nota"></i>' : ''}</button>`).join('');
   const html = views[tab]();
   // No redibuja el panel mientras escribes en él.
-  const typing = $('panel').contains(document.activeElement) && document.activeElement.matches('input[type=text], input[type=number], input[type=range], input[type=date], input[type=time], select');
+  const typing = held || $('panel').contains(document.activeElement) && document.activeElement.matches('input[type=text], input[type=number], input[type=range], input[type=date], input[type=time], select, textarea');
   if (force || (html !== $('panel').dataset.html && !typing)) {
     const active = document.activeElement, sel = active && $('panel').contains(active) &&
-      ['tab', 'item', 'kind', 'setid', 'prog', 'set', 'bell', 'play', 'month', 'num', 'room', 'mail', 'subject', 'calview', 'day', 'task', 'week', 'checkSet'].map((a) => active.dataset[a] && `[data-${a.replace(/[A-Z]/, (c) => '-' + c.toLowerCase())}="${CSS.escape(active.dataset[a])}"]${active.dataset.v ? `[data-v="${active.dataset.v}"]` : ''}`).find(Boolean);
+      ['tab', 'item', 'kind', 'setid', 'prog', 'set', 'bell', 'play', 'month', 'num', 'room', 'mail', 'subject', 'calview', 'day', 'task', 'week', 'checkSet', 'deck'].map((a) => active.dataset[a] && `[data-${a.replace(/[A-Z]/, (c) => '-' + c.toLowerCase())}="${CSS.escape(active.dataset[a])}"]${active.dataset.v ? `[data-v="${active.dataset.v}"]` : ''}`).find(Boolean);
     $('panel').innerHTML = html;
     $('panel').dataset.html = html;
     if (sel) $('panel').querySelector(sel)?.focus();
@@ -498,6 +602,10 @@ $('panel').addEventListener('click', (e) => {
   else if (d.calview) { tab = 'calendario'; cal = d.calview; weekBack = 0; render(true); $('panel').scrollTop = 0; }
   else if (d.week) { weekBack = Math.max(0, weekBack + Number(d.week)); render(true); }
   else if (d.day) { picked = picked === d.day ? null : d.day; render(true); }
+  else if ('deck' in d) { deck = d.deck || null; render(true); }
+  else if ('quiz' in d) startQuiz();
+  else if (d.delcard) flufli.study('removeCard', d.delcard);
+  else if ('sendcards' in d) flufli.sendCards(deck).then((r) => toast({ ok: `Preguntas enviadas a ${link.friend.name}`, later: 'Se enviarán cuando haya conexión', full: 'Espera a que reciba tus otras notas' }[r] || 'No se han podido enviar'));
   else if (d.deltask) flufli.study('removeTask', d.deltask);
   else if ('hear' in d) hear(!hearing);
   else if (d.backup) flufli.backup(d.backup).then((x) => { const t = { saved: 'Copia guardada', restored: 'Datos recuperados', bad: 'Ese archivo no es una copia de Flufli.', error: 'No se ha podido escribir el archivo. Prueba en otra carpeta.', busy: 'Termina la sesión antes de usar las copias.' }[x]; if (t) toast(t); });
@@ -542,6 +650,7 @@ async function roomAction(what) {
   if (what === 'sync') toast((await flufli.syncFriend()) ? `Ya vas a la par con ${link.friend.name}` : 'No se ha podido sincronizar');
   if (what === 'uninvite') flufli.invite(false);
   if (what === 'visit') visit();
+  if (what === 'drop') { const r = await flufli.visitFriend(); toast(r.ok ? `Has ido a ver a ${link.friend.name} y le has dejado ${r.name}` : 'Ahora no se puede ir. Prueba en un rato.'); }
   if (what === 'note') Editor.open(link.friend.name);
   if (what === 'leave') $('leave').showModal();
 }
@@ -573,6 +682,15 @@ $('panel').addEventListener('submit', async (e) => {
     render(true);
     return toast(`¡Regalo conseguido! ${r.name} ya es tuyo. Haz clic en el conjunto para ponerlo. En Muebles tienes otra sorpresa.`);
   }
+  if (e.target.id === 'cardForm') {
+    if (await flufli.study('addCard', { ...f, subjectId: deck })) { render(true); $('cardForm').elements.q.focus(); } else toast(state.cards.length >= 500 ? 'Caben 500 preguntas. Borra alguna antes.' : 'Esa pregunta ya la tienes');
+    return;
+  }
+  if (e.target.id === 'bulkForm') {
+    const n = await flufli.study('addCards', { text: f.text, subjectId: deck });
+    if (n) render(true);
+    return toast(n ? `${plural(n, 'pregunta añadida', 'preguntas añadidas')}` : 'No he encontrado preguntas nuevas. Pon una por línea, con un signo igual antes de la respuesta.');
+  }
   if (e.target.id === 'taskForm') { if (await flufli.study('addTask', f.text)) { render(true); $('taskForm').firstElementChild.focus(); } else toast('Ya tienes 12 tareas pendientes. Tacha alguna antes.'); return; }
   if (e.target.id === 'subjForm') { if (!(await flufli.study('addSubject', f.name))) toast('Puedes tener hasta 16 asignaturas'); render(true); return; }
   if (e.target.id === 'icsForm') { toast('Leyendo tu calendario'); return showIcs(await flufli.study('fetchIcs', f.url)); }
@@ -603,6 +721,7 @@ $('panel').addEventListener('change', (e) => {
   if (t.dataset.plan) flufli.study('planExam', { id: t.dataset.plan, min: Math.round((Number(String(t.value).replace(',', '.')) || 0) * 60) });
   if (t.dataset.examsub && t.value) flufli.study('examSubject', { id: t.dataset.examsub, subject: t.value });
   if (t.dataset.task) flufli.study('toggleTask', t.dataset.task);
+  if ('shortcut' in t.dataset) flufli.set({ shortcut: t.value });
   if ('ambient' in t.dataset) { flufli.set({ ambient: t.value }); hear(t.value !== 'no', t.value); }
   if (t.id === 'ambVol') { flufli.set({ ambientVolume: Number(t.value) }); if (hearing) Ambient.set(Ambient.playing(), Number(t.value)); }
   if (t.id === 'petSize') flufli.set({ petSize: Number(t.value) });
@@ -611,6 +730,9 @@ $('panel').addEventListener('change', (e) => {
 $('panel').addEventListener('keydown', (e) => { if (e.target.id === 'petName' && e.key === 'Enter') e.target.blur(); });
 $('panel').addEventListener('input', (e) => { if (e.target.id === 'petSize') { e.target.nextElementSibling.textContent = `${Math.round(e.target.value * 100)} %`; flufli.set({ petSize: Number(e.target.value) }); } });
 $('panel').addEventListener('focusout', () => setTimeout(render));
+// Con el botón del ratón pulsado no se redibuja: si no, el clic que viene justo después de escribir se pierde.
+addEventListener('pointerdown', () => { held = true; }, true);
+for (const e of ['pointerup', 'pointercancel', 'blur']) addEventListener(e, (x) => { if (held && (e !== 'blur' || x.target === window)) { held = false; setTimeout(render); } }, true);
 
 /* ---------- Archivos ---------- */
 /** Prueba del sonido de ambiente en Ajustes; se calla sola a los 12 segundos. */
@@ -692,8 +814,9 @@ $('cropOk').onclick = () => {
 };
 
 /* ---------- Arranque ---------- */
-flufli.onState((s) => { state = s; if (data) render(); });
-flufli.onSession((s) => { const swap = !s !== !session; session = s; if (data) swap ? render() : room(); });
+flufli.onState((s) => { state = s; if (data) { render(); reyes(); } });
+flufli.onVisit(guest);
+flufli.onSession((s) => { const swap = !s !== !session; session = s; if (s) $('rate').hidden = true; if (data) swap ? render() : room(); });
 function notice(list) {
   if (list.length) toast(list.length > 3 ? `Tienes ${list.length} premios nuevos. Míralos en Logros.` : list.join('\n'));
 }
@@ -705,10 +828,11 @@ flufli.onCompose(() => { if (!link.friend) return; $('tabs').querySelector('[dat
 flufli.onUpdate((u) => { update = u; if (data) render(); });
 $('update').lastElementChild.onclick = () => flufli.installUpdate();
 flufli.onSummary((s) => {
+  $('rate').hidden = !s.rate;
   if (s.minutes) toast(`${s.bonus ? '¡Programa completo! ' : ''}Has estudiado ${plural(s.minutes, 'minuto', 'minutos')} y ganado ${plural(s.earned, 'moneda', 'monedas')}`);
 });
 { const t = location.hash.slice(1); if (Object.hasOwn(TABS, t)) tab = t; }
-flufli.init().then((d) => { data = d; update = d.update; state = d.state; session = d.session; link = d.friend; mail = d.notes; render(true); notice(d.notices); invited(); flufli.ready(); });
+flufli.init().then((d) => { data = d; update = d.update; state = d.state; session = d.session; link = d.friend; mail = d.notes; render(true); notice(d.notices); invited(); flufli.ready(); reyes(); });
 /** ¿Se puede descargar la ventana sin perder nada? Devuelve la pestaña para volver a ella, o null. */
 function resting() {
   const half = document.querySelector('dialog[open]') || Editor.draft() || [...$('panel').querySelectorAll('form input, form textarea')].some((x) => x.value !== x.defaultValue);

@@ -10,10 +10,12 @@ const { BASE, ITEMS, SETS, SET_DISCOUNT } = require('./catalog');
 const { mark } = require('./progress');
 const BELLS = ['campanita', 'marimba', 'cuco', 'digital', 'cuenco'];
 const MIN = 60000;
+/** Teclas para pausar o seguir desde cualquier programa (solo en el ordenador). */
+const SHORTCUTS = ['', 'Control+Alt+F', 'Control+Alt+P', 'Control+Shift+F9', 'F9'];
 
 const bonusFor = (p) => Math.round(p.study * p.blocks * 0.2);
 
-const emptyWorn = () => ({ head: null, eyes: null, neck: null, back: null, ...BASE });
+const emptyWorn = () => ({ head: null, eyes: null, neck: null, back: null, mini: null, ...BASE });
 function defaults() {
   return {
     v: 3,
@@ -30,6 +32,8 @@ function defaults() {
     weekSeen: null, invite: null, inviteSeen: 0, planTold: null,
     // Juntos con varios aparatos por persona: others es lo último de cada uno; elsewhere, mi semana en los demás.
     person: null, others: {}, elsewhere: null, brought: null, weekly: { key: null, togetherMs: 0, programs: 0 }, challengePaid: null,
+    cards: [], moods: [], feats: {}, ppt: { win: 0, lose: 0, streak: 0, best: 0 }, duel: { win: 0, lose: 0, draw: 0 },
+    souvenirs: {}, visitAt: 0, visitSeen: 0, visitIn: null, reyes: null, shortcut: 'Control+Alt+F',
   };
 }
 
@@ -63,7 +67,7 @@ const owns = (s, id) => (id === 'foto' ? !!s.face : item(id).price === 0 || s.ow
 
 function buy(s, id) {
   const it = item(id);
-  if (!it || it.prize || owns(s, id) || s.coins < it.price) return false;
+  if (!it || it.prize || it.event || owns(s, id) || s.coins < it.price) return false;
   s.coins -= it.price;
   s.owned.push(id);
   if (it.slot === 'mueble') toggleDecor(s, it); else s.worn[it.slot] = id;
@@ -105,7 +109,7 @@ function useSet(s, id) {
   if (s.coins < price) return false;
   s.coins -= price;
   for (const i of set.items) if (!owns(s, i)) s.owned.push(i);
-  s.worn = { ...emptyWorn(), look: s.worn.look };
+  s.worn = { ...emptyWorn(), look: s.worn.look, mini: s.worn.mini || null };
   for (const i of set.items) s.worn[item(i).slot] = i;
   return true;
 }
@@ -139,6 +143,7 @@ function applySettings(s, patch) {
     sharePhoto: (v) => typeof v === 'boolean' && (s.sharePhoto = v),
     ambient: (v) => ['no', 'auto', 'lluvia', 'chimenea', 'bosque', 'olas', 'noche', 'marron'].includes(v) && (s.ambient = v),
     ambientVolume: (v) => Number.isFinite(v) && (s.ambientVolume = Math.min(1, Math.max(0, v))),
+    shortcut: (v) => SHORTCUTS.includes(v) && (s.shortcut = v),
     keepOn: (v) => typeof v === 'boolean' && (s.keepOn = v),
     loudBell: (v) => typeof v === 'boolean' && (s.loudBell = v),
     lively: (v) => typeof v === 'boolean' && (s.lively = v),
@@ -206,7 +211,8 @@ class Session {
     return true;
   }
   credit(ms, now) {
-    const s = this.state, k = dayKey(now);
+    const s = this.state, k = dayKey(now), h = now.getHours(), feat = h < 4 ? 'owl' : h === 5 || h === 6 ? 'early' : null;
+    if (feat) s.feats[feat] = (s.feats[feat] || 0) + ms;
     s.history[k] = (s.history[k] || 0) + ms;
     if (s.subjectId) { const b = (s.bySubject[s.subjectId] ||= {}); b[k] = (b[k] || 0) + ms; }
     this.studiedMs += ms;
@@ -299,6 +305,6 @@ function isDark(theme, now, zone) {
 }
 
 module.exports = {
-  moveDecor, MAX_DECOR, SIZE, PROGRAMS, ITEMS, SETS, owns, setPrice, useSet, migrate, BELLS, MIN, bonusFor, defaults, dayKey, allPrograms, findProgram,
+  SHORTCUTS, moveDecor, MAX_DECOR, SIZE, PROGRAMS, ITEMS, SETS, owns, setPrice, useSet, migrate, BELLS, MIN, bonusFor, defaults, dayKey, allPrograms, findProgram,
   addProgram, removeProgram, buy, wear, applySettings, Session, sunTimes, isDark,
 };
